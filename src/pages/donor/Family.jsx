@@ -1,0 +1,58 @@
+import { useState } from 'react'
+import { Folder, Pencil, ChevronDown } from 'lucide-react'
+import { call } from '../../api'
+import { useList, useLookups } from '../../hooks'
+import { ListPage, RoundBtn, Modal, Field, inputCls, Select, PhoneField, CommunicateField, FormFooter } from '../../components/ui'
+
+function FamilyForm({ row, onClose, onSaved }) {
+  const { regions, incharges } = useLookups()
+  const [f, setF] = useState({ name: row?.name || '', region: row?.region || '', contact: row?.contact || '', no_mobile: !!row?.no_mobile, incharge: row?.incharge || '', communicate: row ? !!row.communicate : true })
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const set = (k) => (v) => setF((s) => ({ ...s, [k]: v }))
+  const submit = async (e) => {
+    e.preventDefault(); setError(''); setSaving(true)
+    try { await (row ? call(`/api/families/${row.id}`, 'PUT', f) : call('/api/families', 'POST', f)); onSaved() }
+    catch (err) { setError(err.message); setSaving(false) }
+  }
+  return (
+    <Modal title={row ? 'Edit Family' : 'Add Family'} onClose={onClose}>
+      <form onSubmit={submit} noValidate>
+        <div className="p-4">
+          <Field label="Family Name:" required><input className={inputCls} placeholder="Enter Family Name" value={f.name} onChange={(e) => set('name')(e.target.value)} autoFocus /></Field>
+          <Field label="Family Region:" required><Select value={f.region} onChange={set('region')} options={regions} placeholder="Select / Search Region" /></Field>
+          <PhoneField contact={f.contact} noMobile={f.no_mobile} onContact={set('contact')} onNoMobile={set('no_mobile')} />
+          <Field label="Incharge:" required><Select value={f.incharge} onChange={set('incharge')} options={incharges} placeholder="Select / Search Incharge" /></Field>
+          <CommunicateField value={f.communicate} onChange={set('communicate')} />
+        </div>
+        <FormFooter error={error} saving={saving} onClose={onClose} />
+      </form>
+    </Modal>
+  )
+}
+
+export default function Family() {
+  const list = useList('/api/families', 'name')
+  const [editing, setEditing] = useState(null) // null | 'new' | row
+  return (
+    <>
+      <ListPage {...list} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize}
+        title="Family" desc="Family which helps you to add/ update/ maintain the family" addLabel="Add Family" onAdd={() => setEditing('new')}
+        searchOptions={[['name', 'Name'], ['number', 'Family Number'], ['phone', 'Phone Number']]}
+        columns={[
+          { key: 'family_number', label: 'Family Number' },
+          { key: 'name', label: 'Family Name' },
+          { key: 'region', label: 'Family Region' },
+          { key: 'nationality', label: 'Donor Nationality' },
+        ]}
+        actions={(row) => (
+          <>
+            <RoundBtn tone="pink" label="Folder"><Folder size={14} /></RoundBtn>
+            <RoundBtn tone="indigo" label="Edit" onClick={() => setEditing(row)}><Pencil size={14} /></RoundBtn>
+            <RoundBtn tone="green" label="More"><ChevronDown size={14} /></RoundBtn>
+          </>
+        )} />
+      {editing && <FamilyForm row={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); list.reload() }} />}
+    </>
+  )
+}

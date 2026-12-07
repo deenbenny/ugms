@@ -1,0 +1,141 @@
+import { Router } from 'express'
+import { db } from './db.js'
+import { INCHARGES, FISCAL_YEARS, ACCOUNTS, REFERENCE_REQUIRED, GENDERS, regions, donorTypes, paymentTypes, recurringTypes, magazines } from './lookups.js'
+import { str, bad, paging, like, idParam as id, isDate, today } from './util.js'
+
+const r = Router()
+const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/
+
+// Validates the fields shared by the three forms. Returns { data } or { error }.
+function parse(body, { needFamily, needType } = {}) {
+  const name = str(body.name)
+  const incharge = str(body.incharge)
+  const no_mobile = body.no_mobile ? 1 : 0
+  const contact = no_mobile ? '' : str(body.contact)
+  const pan = str(body.pan).toUpperCase()
+  if (!name || name.length > 120) return { error: 'Name is required (max 120 characters).' }
+  if (!INCHARGES.includes(incharge)) return { error: 'Select an incharge.' }
+  if (!no_mobile && !/^\d{10}$/.test(contact)) return { error: 'Enter a 10-digit contact number.' }
+  if (pan && !PAN.test(pan)) return { error: 'Enter a valid PAN number (e.g. ABCDE1234F).' }
+  const data = { name, incharge, no_mobile, contact, pan, communicate: body.communicate === false || body.communicate === 0 ? 0 : 1 }
+  if (!needFamily) {
+    data.region = str(body.region)
+    if (!regions().includes(data.region)) return { error: 'Select a region.' }
+  }
+  if (needFamily) {
+    const dob = str(body.dob), wedding = str(body.wedding_date), gender = str(body.gender), magazine = str(body.magazine)
+    if (dob && (!isDate(dob) || dob > today())) return { error: 'Enter a valid date of birth.' }
+    if (wedding && (!isDate(wedding) || wedding > today())) return { error: 'Enter a valid wedding anniversary date.' }
+    if (gender && !GENDERS.includes(gender)) return { error: 'Select a valid gender.' }
+    if (magazine && !magazines().includes(magazine)) return { error: 'Select a valid magazine.' }
+    Object.assign(data, { dob, wedding_date: wedding, gender, magazine })
+  }
+  if (needType) {
+    data.donor_type = str(body.donor_type)
+    if (!donorTypes().includes(data.donor_type)) return { error: 'Select a donor type.' }
+  }
+  return { data }
+}
+
+r.get('/lookups', (req, res) => res.json({ regions: regions(), incharges: INCHARGES, donorTypes: donorTypes(), paymentTypes: paymentTypes(), fiscalYears: FISCAL_YEARS, accounts: ACCOUNTS, recurring: recurringTypes(), referenceRequired: REFERENCE_REQUIRED, genders: GENDERS, magazines: magazines() }))
+r.get('/users/options', (req, res) => res.json(db.prepare('SELECT email FROM users ORDER BY email').all().map((u) => u.email)))
+
+/* ---------- Families ---------- */
+r.get('/families/options', (req, res) => res.json(db.prepare('SELECT id, name FROM families ORDER BY name').all()))
+r.get('/families', (req, res) => {
+  const { size, offset } = paging(req.query)
+  const w = like({ name: 'name', number: 'family_number', phone: 'contact' }, req.query)
+  const where = w ? `WHERE ${w.sql}` : ''
+  const args = w ? [w.arg] : []
+  const total = db.prepare(`SELECT COUNT(*) c FROM families ${where}`).get(...args).c
+  const rows = db.prepare(`SELECT * FROM families ${where} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...args, size, offset)
+  res.json({ rows, total })
+})
+r.post('/families', (req, res) => {
+  const { data, error } = parse(req.body || {})
+  if (error) return bad(res, error)
+  const tmp = `TMP${Date.now()}${Math.random()}`
+  const info = db.prepare('INSERT INTO families (family_number,name,region,contact,no_mobile,incharge,communicate) VALUES (?,?,?,?,?,?,?)')
+    .run(tmp, data.name, data.region, data.contact, data.no_mobile, data.incharge, data.communicate)
+  db.prepare('UPDATE families SET family_number=? WHERE id=?').run(`IFF${String(info.lastInsertRowid).padStart(5, '0')}`, info.lastInsertRowid)
+  res.status(201).json({ id: Number(info.lastInsertRowid) })
+})
+r.put('/families/:id', (req, res) => {
+  const n = id(req, res); if (n === null) return
+  const { data, error } = parse(req.body || {})
+  if (error) return bad(res, error)
+  const info = db.prepare('UPDATE families SET name=?,region=?,contact=?,no_mobile=?,incharge=?,communicate=? WHERE id=?')
+    .run(data.name, data.region, data.contact, data.no_mobile, data.incharge, data.communicate, n)
+  info.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Not found' })
+})
+
+/* ---------- Members ---------- */
+const MEMBER_SELECT = 'SELECT m.*, f.name AS family_name FROM members m LEFT JOIN families f ON f.id = m.family_id'
+r.get('/members', (req, res) => {
+  const { size, offset } = paging(req.query)
+  const conds = [], args = []
+  const w = like({ name: 'm.name', number: 'm.donor_number', phone: 'm.contact', family: 'f.name', incharge: 'm.incharge' }, req.query)
+  if (w) { conds.push(w.sql); args.push(w.arg) }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.from || '')) { conds.push('m.membership_date >= ?'); args.push(req.query.from) }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.to || '')) { conds.push('m.membership_date <= ?'); args.push(req.query.to) }
+  if (['Active', 'InActive'].includes(req.query.status)) { conds.push('m.status = ?'); args.push(req.query.status) }
+  const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
+  const total = db.prepare(`SELECT COUNT(*) c FROM members m LEFT JOIN families f ON f.id = m.family_id ${where}`).get(...args).c
+  const rows = db.prepare(`${MEMBER_SELECT} ${where} ORDER BY m.id DESC LIMIT ? OFFSET ?`).all(...args, size, offset)
+  res.json({ rows, total })
+})
+r.post('/members', (req, res) => {
+  const { data, error } = parse(req.body || {}, { needFamily: true })
+  if (error) return bad(res, error)
+  const fid = Number(req.body.family_id)
+  if (!db.prepare('SELECT 1 FROM families WHERE id=?').get(fid)) return bad(res, 'Select a family.')
+  const info = db.prepare('INSERT INTO members (donor_number,family_id,name,contact,no_mobile,pan,incharge,communicate,dob,wedding_date,gender,magazine,membership_date) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,date(\'now\'))')
+    .run(`TMP${Date.now()}${Math.random()}`, fid, data.name, data.contact, data.no_mobile, data.pan, data.incharge, data.communicate, data.dob, data.wedding_date, data.gender, data.magazine)
+  db.prepare('UPDATE members SET donor_number=? WHERE id=?').run(`IF${String(info.lastInsertRowid).padStart(5, '0')}`, info.lastInsertRowid)
+  res.status(201).json({ id: Number(info.lastInsertRowid) })
+})
+r.put('/members/:id', (req, res) => {
+  const n = id(req, res); if (n === null) return
+  const { data, error } = parse(req.body || {}, { needFamily: true })
+  if (error) return bad(res, error)
+  const fid = Number(req.body.family_id)
+  if (!db.prepare('SELECT 1 FROM families WHERE id=?').get(fid)) return bad(res, 'Select a family.')
+  const info = db.prepare('UPDATE members SET family_id=?,name=?,contact=?,no_mobile=?,pan=?,incharge=?,communicate=?,dob=?,wedding_date=?,gender=?,magazine=? WHERE id=?')
+    .run(fid, data.name, data.contact, data.no_mobile, data.pan, data.incharge, data.communicate, data.dob, data.wedding_date, data.gender, data.magazine, n)
+  info.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Not found' })
+})
+r.patch('/members/:id/status', (req, res) => {
+  const n = id(req, res); if (n === null) return
+  if (!['Active', 'InActive'].includes(req.body?.status)) return bad(res, 'Invalid status')
+  const info = db.prepare('UPDATE members SET status=? WHERE id=?').run(req.body.status, n)
+  info.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Not found' })
+})
+
+/* ---------- Organizations ---------- */
+r.get('/organizations', (req, res) => {
+  const { size, offset } = paging(req.query)
+  const w = like({ name: 'name', number: 'donor_number', phone: 'contact' }, req.query)
+  const where = w ? `WHERE ${w.sql}` : ''
+  const args = w ? [w.arg] : []
+  const total = db.prepare(`SELECT COUNT(*) c FROM organizations ${where}`).get(...args).c
+  const rows = db.prepare(`SELECT * FROM organizations ${where} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...args, size, offset)
+  res.json({ rows, total })
+})
+r.post('/organizations', (req, res) => {
+  const { data, error } = parse(req.body || {}, { needType: true })
+  if (error) return bad(res, error)
+  const info = db.prepare('INSERT INTO organizations (donor_number,name,region,donor_type,contact,no_mobile,pan,incharge,created_by,membership_date) VALUES (?,?,?,?,?,?,?,?,?,date(\'now\'))')
+    .run(`TMP${Date.now()}${Math.random()}`, data.name, data.region, data.donor_type, data.contact, data.no_mobile, data.pan, data.incharge, req.user.email)
+  db.prepare('UPDATE organizations SET donor_number=? WHERE id=?').run(`II${String(info.lastInsertRowid).padStart(5, '0')}`, info.lastInsertRowid)
+  res.status(201).json({ id: Number(info.lastInsertRowid) })
+})
+r.put('/organizations/:id', (req, res) => {
+  const n = id(req, res); if (n === null) return
+  const { data, error } = parse(req.body || {}, { needType: true })
+  if (error) return bad(res, error)
+  const info = db.prepare('UPDATE organizations SET name=?,region=?,donor_type=?,contact=?,no_mobile=?,pan=?,incharge=? WHERE id=?')
+    .run(data.name, data.region, data.donor_type, data.contact, data.no_mobile, data.pan, data.incharge, n)
+  info.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Not found' })
+})
+
+export default r

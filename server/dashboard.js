@@ -1,0 +1,65 @@
+import { Router } from 'express'
+import { db } from './db.js'
+import { INCHARGES, FISCAL_YEARS } from './lookups.js'
+import { str, bad, today, asRupees } from './util.js'
+
+const r = Router()
+const DONOR = 'COALESCE(m.name, o.name)'
+const JOIN_D = 'LEFT JOIN members m ON m.id=d.member_id LEFT JOIN families f ON f.id=m.family_id LEFT JOIN organizations o ON o.id=d.organization_id'
+
+const currentFy = () => { const t = new Date(); const y = t.getUTCMonth() >= 3 ? t.getUTCFullYear() : t.getUTCFullYear() - 1; return `${y}-${String((y + 1) % 100).padStart(2, '0')}` }
+const fyRange = (fy) => {
+  const m = /^(\d{4})-(\d{2})$/.exec(fy)
+  if (!m || (Number(m[1]) + 1) % 100 !== Number(m[2])) return null
+  return { from: `${m[1]}-04-01`, to: `${Number(m[1]) + 1}-03-31` }
+}
+const rupees = (rows, keys) => rows.map((x) => { const o = { ...x }; keys.forEach((k) => { o[k] = asRupees(o[k] || 0) }); return o })
+
+// Month-day strings (MM-DD) for today and the next 6 days: wraps over month and year ends correctly.
+const nextDays = (n) => Array.from({ length: n }, (_, i) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + i); return d.toISOString().slice(5, 10) })
+
+r.get('/dashboard', (req, res) => {
+  const fy = str(req.query.fy) || currentFy(), rg = fyRange(fy)
+  if (!rg) return bad(res, 'Invalid fiscal year.')
+  const A = [rg.from, rg.to], base = "d.status='Approved' AND d.donation_date BETWEEN ? AND ?"
+  const group = (key) => rupees(db.prepare(`SELECT ${key} AS name, COUNT(*) AS count, SUM(d.amount_paise) AS amount FROM donations d ${JOIN_D} WHERE ${base} GROUP BY ${key} ORDER BY amount DESC`).all(...A), ['amount'])
+
+  const pay = db.prepare(`SELECT d.payment_type, SUM(d.amount_paise) AS collected,
+      SUM(CASE WHEN EXISTS (SELECT 1 FROM deposit_items i JOIN deposits dp ON dp.id=i.deposit_id WHERE i.donation_id=d.id AND dp.status='Approved') THEN d.amount_paise ELSE 0 END) AS deposited
+    FROM donations d WHERE ${base} GROUP BY d.payment_type ORDER BY collected DESC`).all(...A).map((x) => ({ ...x, balance: x.collected - x.deposited }))
+
+  // Donors in this year: "repeated" gave 2+ times, "recent" gave once.
+  const per = db.prepare(`SELECT COALESCE('m'||d.member_id, 'o'||d.organization_id) AS k, COUNT(*) AS n, SUM(d.amount_paise) AS amt FROM donations d WHERE ${base} GROUP BY k`).all(...A)
+  const sum = (f) => per.filter(f).reduce((s, x) => ({ amount: s.amount + x.amt, count: s.count + 1 }), { amount: 0, count: 0 })
+  const recent = sum((x) => x.n === 1), repeated = sum((x) => x.n > 1), total = sum(() => true)
+  const donors = [['Recent Donors', recent], ['Repeated Donors', repeated], ['Total', total]].map(([label, v]) => ({ label, amount: asRupees(v.amount), count: v.count }))
+
+  const days = nextDays(7), ph = days.map(() => '?').join(',')
+  const upcoming = (field) => db.prepare(`SELECT m.name, m.donor_number, m.${field} AS date, m.contact, m.incharge FROM members m WHERE m.${field} <> '' AND substr(m.${field},6,5) IN (${ph}) ORDER BY substr(m.${field},6,5), m.name LIMIT 100`).all(...days)
+
+  const t = today()
+  const boxesToday = db.prepare(`SELECT a.id, COALESCE(m.name, o.name) AS donor, b.box_number, a.incharge, a.assigned_date, a.opening_date
+    FROM box_allocations a JOIN collection_boxes b ON b.id=a.box_id LEFT JOIN members m ON m.id=a.member_id LEFT JOIN organizations o ON o.id=a.organization_id
+    WHERE a.status='Active' AND a.opening_date=? ORDER BY a.id LIMIT 200`).all(t)
+  const mgmt = INCHARGES.map((ic) => {
+    const c = (sql, ...a) => db.prepare(sql).get(...a).c
+    return { incharge: ic,
+      boxes: c('SELECT COUNT(*) c FROM collection_boxes WHERE incharge=?', ic),
+      distributed: c('SELECT COUNT(*) c FROM box_allocations WHERE incharge=?', ic),
+      opened: c("SELECT COUNT(*) c FROM box_allocations WHERE incharge=? AND status='Active' AND opening_date<=?", ic, t),
+      not_opened: c("SELECT COUNT(*) c FROM box_allocations WHERE incharge=? AND status='Active' AND opening_date>?", ic, t),
+      returned: c("SELECT COUNT(*) c FROM box_allocations WHERE incharge=? AND status='Returned'", ic),
+      times_opened: c('SELECT COUNT(*) c FROM box_allocations WHERE incharge=? AND opening_date<=?', ic, t),
+      damaged: c("SELECT COUNT(*) c FROM collection_boxes WHERE incharge=? AND status='Damaged'", ic),
+      available: c("SELECT COUNT(*) c FROM collection_boxes WHERE incharge=? AND status='Available'", ic) }
+  })
+  res.json({ fy, fiscal_years: [...new Set([...FISCAL_YEARS, currentFy(), ...db.prepare("SELECT DISTINCT substr(donation_date,1,7) ym FROM donations").all().map((x) => { const [y, m] = x.ym.split('-').map(Number); const s = m >= 4 ? y : y - 1; return `${s}-${String((s + 1) % 100).padStart(2, '0')}` })])].sort().reverse(),
+    by_incharge: group('d.incharge'), by_region: group('COALESCE(f.region, o.region)'), by_payment: rupees(pay, ['collected', 'deposited', 'balance']), donors,
+    birthdays: upcoming('dob'), anniversaries: upcoming('wedding_date'), boxes_today: boxesToday, box_mgmt: mgmt })
+})
+
+/* Recent Activity: latest approved deposits and latest donations */
+r.get('/recent/deposits', (req, res) => res.json(rupees(db.prepare("SELECT id, deposit_number, deposit_date, account_name, bank, amount_paise AS amount FROM deposits WHERE status='Approved' ORDER BY deposit_date DESC, id DESC LIMIT 5").all(), ['amount'])))
+r.get('/recent/donations', (req, res) => res.json(rupees(db.prepare(`SELECT d.id, d.receipt_number, d.donation_date, ${DONOR} AS donor, d.payment_type, d.status, d.amount_paise AS amount FROM donations d ${JOIN_D} ORDER BY d.donation_date DESC, d.id DESC LIMIT 5`).all(), ['amount'])))
+
+export default r

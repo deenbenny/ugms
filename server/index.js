@@ -1,0 +1,74 @@
+import express from 'express'
+import { existsSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import bcrypt from 'bcryptjs'
+import jwt from 'jsonwebtoken'
+import { db } from './db.js'
+import { JWT_SECRET, PORT, HOST } from './config.js'
+import { requireAuth } from './auth.js'
+import donors from './donors.js'
+import programs from './programs.js'
+import receipts from './receipts.js'
+import tasks from './tasks.js'
+import imports from './imports.js'
+import master from './master.js'
+import boxes from './boxes.js'
+import reports from './reports.js'
+import dashboard from './dashboard.js'
+
+const app = express()
+app.disable('x-powered-by')
+app.set('trust proxy', process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) : 'loopback') // behind a local tunnel, use the real client IP for the login limiter
+app.use(express.json({ limit: '10kb' }))
+
+// Naive per-IP brute-force limiter: 10 failed logins / 15 min.
+const fails = new Map()
+const WINDOW = 15 * 60 * 1000
+const blocked = (ip) => {
+  const f = (fails.get(ip) || []).filter((t) => Date.now() - t < WINDOW)
+  fails.set(ip, f)
+  return f.length >= 10
+}
+
+// Dummy hash so unknown emails cost the same time as wrong passwords.
+const DUMMY = bcrypt.hashSync('not-a-real-password', 10)
+
+app.post('/api/auth/login', async (req, res) => {
+  const { email, password, remember } = req.body || {}
+  if (typeof email !== 'string' || typeof password !== 'string') return res.status(400).json({ error: 'Email and password are required.' })
+  if (blocked(req.ip)) return res.status(429).json({ error: 'Too many attempts. Try again later.' })
+  const user = db.prepare('SELECT id, email, password_hash FROM users WHERE email = ?').get(email.trim().toLowerCase())
+  const ok = await bcrypt.compare(password, user?.password_hash || DUMMY)
+  if (!user || !ok) {
+    fails.get(req.ip).push(Date.now())
+    return res.status(401).json({ error: 'Invalid email or password.' })
+  }
+  fails.delete(req.ip)
+  const token = jwt.sign({ sub: user.id, email: user.email }, JWT_SECRET, { expiresIn: remember ? '30d' : '8h' })
+  res.json({ token, user: { email: user.email } })
+})
+
+app.get('/api/auth/me', requireAuth, (req, res) => res.json({ user: { email: req.user.email } }))
+
+app.use('/api', requireAuth, donors, programs, receipts, tasks, imports, master, boxes, reports, dashboard)
+app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }))
+// Serve the built app (npm run build) so the whole thing runs on one port, e.g. behind a tunnel.
+const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist')
+if (existsSync(path.join(DIST, 'index.html'))) {
+  app.use(express.static(DIST, { index: 'index.html', setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff') }))
+}
+app.use((err, req, res, next) => {
+  if (/UNIQUE/.test(err.message || '')) return res.status(409).json({ error: 'That record already exists.' })
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'The file is too large.' })
+  const status = err.status === 400 || err.type === 'entity.parse.failed' ? 400 : 500
+  if (status === 500) console.error(err)
+  res.status(status).json({ error: status === 400 ? 'Bad request' : 'Server error' })
+})
+
+// First start on a new host: create the first login from env vars (only when there are no users yet).
+if (!db.prepare('SELECT 1 FROM users LIMIT 1').get() && process.env.UGMS_ADMIN_EMAIL && process.env.UGMS_ADMIN_PASSWORD) {
+  db.prepare('INSERT INTO users (email, password_hash) VALUES (?, ?)').run(process.env.UGMS_ADMIN_EMAIL.trim().toLowerCase(), bcrypt.hashSync(process.env.UGMS_ADMIN_PASSWORD, 12))
+  console.log('Created first user', process.env.UGMS_ADMIN_EMAIL)
+}
+app.listen(PORT, HOST, () => console.log(`UGMS API on http://${HOST}:${PORT}`))

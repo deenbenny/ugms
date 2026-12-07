@@ -1,0 +1,127 @@
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Pencil, Check, Ellipsis } from 'lucide-react'
+import { call, openFile } from '../../api'
+import { useList } from '../../hooks'
+import { ListPage, RoundBtn, Modal, Field, inputCls, fmtDash, inr } from '../../components/ui'
+import { useUsers } from '../../components/ui2'
+
+export function FilterModal({ title, statusLabel, value, onApply, onClose }) {
+  const users = useUsers()
+  const [v, setV] = useState(value)
+  return (
+    <Modal title={title} onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); onApply(v) }}>
+        <div className="p-4 grid grid-cols-2 gap-3">
+          <Field label="From Date:"><input type="date" className={inputCls} value={v.from} onChange={(e) => setV({ ...v, from: e.target.value })} /></Field>
+          <Field label="To Date:"><input type="date" className={inputCls} value={v.to} onChange={(e) => setV({ ...v, to: e.target.value })} /></Field>
+          <Field label={statusLabel}>
+            <select className={inputCls} value={v.status} onChange={(e) => setV({ ...v, status: e.target.value })}><option value="">All</option><option>Pending</option><option>Approved</option></select>
+          </Field>
+          <Field label="User:">
+            <select className={inputCls} value={v.user} onChange={(e) => setV({ ...v, user: e.target.value })}><option value="">Select User</option>{users.map((u) => <option key={u}>{u}</option>)}</select>
+          </Field>
+        </div>
+        <div className="flex justify-center gap-2 px-4 py-4 border-t border-slate-200 dark:border-slate-700">
+          <button type="submit" className="bg-brand text-white text-sm font-semibold rounded px-4 py-2.5">Apply</button>
+          <button type="button" onClick={() => setV({ from: '', to: '', status: '', user: '' })} className="border border-slate-200 dark:border-slate-600 text-sm rounded px-4 py-2.5">Reset</button>
+          <button type="button" onClick={onClose} className="border border-slate-200 dark:border-slate-600 text-sm font-medium rounded px-4 py-2.5">Close</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+export const StatusPill = ({ status }) => (
+  <span className={`text-xs font-semibold rounded px-2 py-1 ${status === 'Approved' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>{status}</span>
+)
+
+function Details({ id, onClose }) {
+  const [d, setD] = useState(null)
+  const [err, setErr] = useState('')
+  useEffect(() => { call(`/api/donations/${id}`).then(setD).catch((e) => setErr(e.message)) }, [id])
+  const items = d && [['Receipt Number', d.receipt_number], ['Donation Date', fmtDash(d.donation_date)], ['Donor', `${d.donor_name} (${d.source})`], ['Region', d.region], ['Incharge', d.incharge], ['Payment Type', d.payment_type], ['Reference No', d.reference_no], ['Cheque/DD Date', fmtDash(d.cheque_date)], ['Collection Box', d.collection_box ? `Yes (${d.collection_box_no})` : 'No'], ['User', d.created_by], ['Status', d.status], ['Notes', d.notes]]
+  return (
+    <Modal title="Donation Details" onClose={onClose}>
+      <div className="p-4 text-sm">
+        {err && <p role="alert" className="text-red-600">{err}</p>}
+        {!d && !err && <p>Loading…</p>}
+        {d && (
+          <>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3">{items.map(([k, v]) => <div key={k}><dt className="text-slate-500">{k}</dt><dd className="font-medium break-words">{v || '—'}</dd></div>)}</dl>
+            <table className="w-full mt-5 border border-slate-200 dark:border-slate-700">
+              <thead className="bg-slate-50 dark:bg-slate-700/40 text-xs uppercase"><tr><th className="text-left px-3 py-2">Program</th><th className="text-left px-3 py-2">Sub Program</th><th className="text-right px-3 py-2">Amount</th></tr></thead>
+              <tbody>
+                {d.lines.map((l) => <tr key={l.sub_program_id} className="border-t border-slate-200 dark:border-slate-700"><td className="px-3 py-2">{l.program}</td><td className="px-3 py-2">{l.sub_program}</td><td className="px-3 py-2 text-right">{inr(l.amount)}</td></tr>)}
+                <tr className="border-t border-slate-200 dark:border-slate-700 font-semibold"><td colSpan={2} className="px-3 py-2">Total</td><td className="px-3 py-2 text-right">{inr(d.amount)}</td></tr>
+              </tbody>
+            </table>
+            {d.scan_file && <button className="text-brand font-medium mt-4" onClick={() => openFile(`/api/uploads/${d.scan_file}`).catch((e) => setErr(e.message))}>View scanned receipt</button>}
+          </>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+function MoreMenu({ row, onDelete, onView }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    const h = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false)
+    document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h)
+  }, [])
+  return (
+    <div className="relative" ref={ref}>
+      <RoundBtn tone="indigo" label="More" onClick={() => setOpen(!open)}><Ellipsis size={14} /></RoundBtn>
+      {open && (
+        <div className="absolute right-0 mt-1 w-40 bg-white dark:bg-slate-800 shadow-lg border border-slate-200 dark:border-slate-700 rounded z-20 py-1 text-sm">
+          <button className="w-full text-left px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-700" onClick={() => { setOpen(false); onView() }}>View details</button>
+          {row.status === 'Pending' && <button className="w-full text-left px-4 py-2 text-red-600 hover:bg-slate-50 dark:hover:bg-slate-700" onClick={() => { setOpen(false); onDelete() }}>Delete</button>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function Donation() {
+  const nav = useNavigate()
+  const [filter, setFilter] = useState({ from: '', to: '', status: '', user: '' })
+  const [showFilter, setShowFilter] = useState(false)
+  const [viewing, setViewing] = useState(null)
+  const [error, setError] = useState('')
+  const active = Object.fromEntries(Object.entries(filter).filter(([, v]) => v))
+  const list = useList('/api/donations', 'receipt', active)
+  const act = async (fn) => { setError(''); try { await fn(); list.reload() } catch (e) { setError(e.message) } }
+  return (
+    <>
+      <ListPage {...list} error={list.error || error} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize}
+        crumb="Receipt" title="Donation" desc="Donation list which helps you to add/ update/ maintain the donation" addLabel="Add Donation" onAdd={() => nav('/receipt/donation/add')}
+        onFilter={() => setShowFilter(true)} filterActive={Object.keys(active).length > 0} placeholder={`Search by ${list.field === 'receipt' ? 'receipt number' : list.field}`}
+        searchOptions={[['receipt', 'Receipt Number'], ['donor', 'Donor'], ['organization', 'Organization']]}
+        columns={[
+          { key: 'receipt_number', label: 'Rec No', render: (r) => <button className="text-brand" onClick={() => setViewing(r.id)}>{r.receipt_number}</button> },
+          { key: 'donation_date', label: 'Donation Date', render: (r) => fmtDash(r.donation_date) },
+          { key: 'donor_name', label: 'Donor' },
+          { key: 'sub_programs', label: 'Sub Program' },
+          { key: 'collection_box', label: 'Collection Box', render: (r) => (r.collection_box ? 'Yes' : 'No') },
+          { key: 'payment_type', label: 'Payment Type' },
+          { key: 'cheque_date', label: 'Cheque/DD Date', render: (r) => fmtDash(r.cheque_date) },
+          { key: 'created_by', label: 'User' },
+          { key: 'amount', label: 'Amount', render: (r) => inr(r.amount) },
+          { key: 'status', label: 'Status', render: (r) => <StatusPill status={r.status} /> },
+          { key: 'region', label: 'Region', default: false },
+          { key: 'notes', label: 'Notes', default: false },
+        ]}
+        actions={(row) => (
+          <>
+            <RoundBtn tone="indigo" label="Edit" onClick={() => row.status === 'Pending' && nav(`/receipt/donation/${row.id}/edit`)}><Pencil size={14} className={row.status === 'Pending' ? '' : 'opacity-40'} /></RoundBtn>
+            <RoundBtn tone="green" label="Approve" onClick={() => row.status === 'Pending' && window.confirm(`Approve receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}/approve`, 'PATCH'))}><Check size={14} className={row.status === 'Pending' ? '' : 'opacity-40'} /></RoundBtn>
+            <MoreMenu row={row} onView={() => setViewing(row.id)} onDelete={() => window.confirm(`Delete receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}`, 'DELETE'))} />
+          </>
+        )} />
+      {showFilter && <FilterModal title="Filter Donation" statusLabel="Donation Status:" value={filter} onClose={() => setShowFilter(false)} onApply={(v) => { setFilter(v); list.setPage(1); setShowFilter(false) }} />}
+      {viewing && <Details id={viewing} onClose={() => setViewing(null)} />}
+    </>
+  )
+}

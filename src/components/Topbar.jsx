@@ -1,0 +1,45 @@
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { logout, getUser } from '../auth'
+import { Moon, Sun, Maximize, Settings, PlayCircle, Menu } from 'lucide-react'
+
+export default function Topbar({ dark, setDark, onMenu, onCollapse, collapsed }) {
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const box = useRef(null)
+  useEffect(() => {
+    const h = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false) }
+    const k = (e) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', h); document.addEventListener('keydown', k)
+    return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k) }
+  }, [])
+  const user = getUser()
+  const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+  return (
+    <header className="h-[70px] bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between px-4 md:px-6">
+      <button onClick={onMenu} aria-label="Open menu" className="md:hidden text-slate-600 dark:text-slate-300"><Menu size={22} /></button>
+      <button onClick={onCollapse} aria-label={collapsed ? 'Show sidebar' : 'Hide sidebar'} title={collapsed ? 'Show sidebar' : 'Hide sidebar'} className="hidden md:block text-slate-400 hover:text-brand"><PlayCircle size={20} className={`transition ${collapsed ? '' : 'rotate-180'}`} /></button>
+      <div className="flex items-center gap-3 md:gap-5 text-slate-500">
+        <button onClick={() => setDark(!dark)} aria-label="Toggle theme">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
+        <button onClick={fullscreen} aria-label="Fullscreen" className="hidden md:block"><Maximize size={18} /></button>
+        <button title="Sign out" onClick={() => { logout(); navigate('/auth/login') }} className="w-9 h-9 rounded-full bg-brand text-white text-sm font-semibold flex items-center justify-center uppercase">{(user?.email || 'U').slice(0, 2)}</button>
+        <div className="relative hidden sm:block" ref={box}>
+          <button onClick={() => setOpen(!open)} aria-label="Settings" aria-expanded={open} className="hover:text-brand"><Settings size={18} /></button>
+          {open && (
+            <div role="menu" className="absolute right-0 mt-4 w-60 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded shadow-lg z-30 py-2 text-sm">
+              <p className="px-4 py-2 text-xs uppercase text-slate-400">Settings</p>
+              <label className="flex items-center justify-between px-4 py-2.5 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700">Dark mode
+                <input type="checkbox" checked={dark} onChange={() => setDark(!dark)} /></label>
+              <label className="hidden md:flex items-center justify-between px-4 py-2.5 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700">Show sidebar
+                <input type="checkbox" checked={!collapsed} onChange={onCollapse} /></label>
+              <div className="border-t border-slate-200 dark:border-slate-700 mt-2 pt-2">
+                <p className="px-4 py-1 text-xs text-slate-400 truncate">{user?.email}</p>
+                <button onClick={() => { logout(); navigate('/auth/login') }} className="w-full text-left px-4 py-2.5 text-red-600 hover:bg-slate-50 dark:hover:bg-slate-700">Sign out</button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  )
+}

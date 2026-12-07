@@ -1,0 +1,47 @@
+import { useEffect, useState } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
+import { ChevronRight } from 'lucide-react'
+import { nav } from '../nav'
+
+const base = 'flex items-center gap-3 px-6 py-2.5 text-sm text-slate-600 hover:text-brand dark:text-slate-300'
+
+function Group({ item }) {
+  const { pathname } = useLocation()
+  const active = item.children.some(([, to]) => pathname === to || pathname.startsWith(`${to}/`))
+  const [open, setOpen] = useState(active)
+  useEffect(() => { if (active) setOpen(true) }, [active])
+  const Icon = item.icon
+  return (
+    <div>
+      <button onClick={() => setOpen(!open)} className={`${base} w-full ${active ? 'text-brand' : ''}`}>
+        <Icon size={18} /><span className="flex-1 text-left">{item.label}</span>
+        <ChevronRight size={14} className={`transition ${open ? 'rotate-90' : ''}`} />
+      </button>
+      {open && item.children.map(([label, to]) => (
+        <NavLink key={to} to={to} className={({ isActive }) => `block pl-14 pr-6 py-2 text-sm hover:text-brand ${isActive ? 'text-brand font-medium' : 'text-slate-500'}`}>{label}</NavLink>
+      ))}
+    </div>
+  )
+}
+
+export default function Sidebar({ open, onClose, collapsed }) {
+  const { pathname } = useLocation()
+  useEffect(() => { onClose?.() }, [pathname]) // close the drawer after navigating
+  return (
+    <>
+    {open && <div className="fixed inset-0 z-30 bg-slate-900/50 md:hidden" onClick={onClose} aria-hidden="true" />}
+    <aside className={`w-64 shrink-0 bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 min-h-screen fixed inset-y-0 left-0 z-40 overflow-y-auto transition-transform md:static md:translate-x-0 md:overflow-visible ${collapsed ? 'md:hidden' : ''} ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+      <div className="h-[70px] flex items-center justify-center border-b border-slate-200 dark:border-slate-700">
+        <img src="/logo.png" alt="UGMS logo" className="w-11 h-11 rounded-full object-cover scale-[1.08] mr-3" /><span className="text-2xl font-bold text-brand tracking-tight">UGMS</span>
+      </div>
+      <nav className="py-3">
+        {nav.map((item) => item.children ? <Group key={item.label} item={item} /> : (
+          <NavLink key={item.to} to={item.to} className={({ isActive }) => `${base} ${isActive ? '!text-brand font-medium' : ''}`}>
+            <item.icon size={18} />{item.label}
+          </NavLink>
+        ))}
+      </nav>
+    </aside>
+    </>
+  )
+}
