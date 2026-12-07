@@ -1,11 +1,12 @@
 // Usage:
 //   UGMS_PASSWORD='...' node server/users.js add <email>   (creates, or resets password if it exists)
 //   node server/users.js delete <email>
+//   node server/users.js name <email> "Full Name"   (name shown as 'Received By' on receipts)
 //   node server/users.js list
 import bcrypt from 'bcryptjs'
 import { db } from './db.js'
 
-const [cmd, rawEmail] = process.argv.slice(2)
+const [cmd, rawEmail, fullName] = process.argv.slice(2)
 const email = rawEmail?.trim().toLowerCase()
 if (cmd === 'add') {
   const pw = process.env.UGMS_PASSWORD
@@ -16,6 +17,9 @@ if (cmd === 'add') {
 } else if (cmd === 'delete') {
   const r = db.prepare('DELETE FROM users WHERE email = ?').run(email)
   console.log(r.changes ? 'deleted' : 'no such user', email)
+} else if (cmd === 'name') {
+  const r = db.prepare('UPDATE users SET name = ? WHERE email = ?').run((fullName || '').trim() || null, email)
+  console.log(r.changes ? 'updated' : 'no such user', email)
 } else if (cmd === 'list') {
-  console.table(db.prepare('SELECT id, email, created_at FROM users').all())
-} else { console.error('Usage: add|delete|list'); process.exit(1) }
+  console.table(db.prepare('SELECT id, email, name, created_at FROM users').all())
+} else { console.error('Usage: add|delete|name|list'); process.exit(1) }

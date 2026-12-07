@@ -13,6 +13,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 )`)
+if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'name')) db.exec('ALTER TABLE users ADD COLUMN name TEXT')
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS families (

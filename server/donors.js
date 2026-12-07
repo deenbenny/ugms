@@ -57,7 +57,7 @@ r.post('/families', (req, res) => {
   const tmp = `TMP${Date.now()}${Math.random()}`
   const info = db.prepare('INSERT INTO families (family_number,name,region,contact,no_mobile,incharge,communicate) VALUES (?,?,?,?,?,?,?)')
     .run(tmp, data.name, data.region, data.contact, data.no_mobile, data.incharge, data.communicate)
-  db.prepare('UPDATE families SET family_number=? WHERE id=?').run(`IFF${String(info.lastInsertRowid).padStart(5, '0')}`, info.lastInsertRowid)
+  db.prepare('UPDATE families SET family_number=? WHERE id=?').run(`UFM${String(info.lastInsertRowid).padStart(5, '0')}`, info.lastInsertRowid)
   res.status(201).json({ id: Number(info.lastInsertRowid) })
 })
 r.put('/families/:id', (req, res) => {
@@ -91,7 +91,7 @@ r.post('/members', (req, res) => {
   if (!db.prepare('SELECT 1 FROM families WHERE id=?').get(fid)) return bad(res, 'Select a family.')
   const info = db.prepare('INSERT INTO members (donor_number,family_id,name,contact,no_mobile,pan,incharge,communicate,dob,wedding_date,gender,magazine,membership_date) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,date(\'now\'))')
     .run(`TMP${Date.now()}${Math.random()}`, fid, data.name, data.contact, data.no_mobile, data.pan, data.incharge, data.communicate, data.dob, data.wedding_date, data.gender, data.magazine)
-  db.prepare('UPDATE members SET donor_number=? WHERE id=?').run(`IF${String(info.lastInsertRowid).padStart(5, '0')}`, info.lastInsertRowid)
+  db.prepare('UPDATE members SET donor_number=? WHERE id=?').run(`UM${String(info.lastInsertRowid).padStart(5, '0')}`, info.lastInsertRowid)
   res.status(201).json({ id: Number(info.lastInsertRowid) })
 })
 r.put('/members/:id', (req, res) => {

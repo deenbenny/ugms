@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Pencil, Check, Ellipsis } from 'lucide-react'
+import { Pencil, Check, Ellipsis, Share2, Mail, Download } from 'lucide-react'
+import { receiptBlob } from '../../receiptImage'
 import { call, openFile } from '../../api'
 import { useList } from '../../hooks'
 import { ListPage, RoundBtn, Modal, Field, inputCls, fmtDash, inr } from '../../components/ui'
@@ -36,6 +37,35 @@ export const StatusPill = ({ status }) => (
   <span className={`text-xs font-semibold rounded px-2 py-1 ${status === 'Approved' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>{status}</span>
 )
 
+function ShareBar({ d, setErr }) {
+  const [busy, setBusy] = useState(false)
+  const name = `Receipt-${d.receipt_number}.jpg`
+  const text = `UGMS receipt ${d.receipt_number} – ${inr(d.amount)} received from ${d.donor_name} on ${fmtDash(d.donation_date)}. Thank you for your support!`
+  const run = (fn) => async () => {
+    setErr(''); setBusy(true)
+    try { await fn(new File([await receiptBlob(d)], name, { type: 'image/jpeg' })) } catch (e) { if (e.name !== 'AbortError') setErr(e.message) } finally { setBusy(false) }
+  }
+  const save = (f) => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000) }
+  const canShare = (f) => navigator.canShare && navigator.canShare({ files: [f] })
+  // Phones: native share sheet (WhatsApp, Gmail…) with the image attached. Desktop: save the image, then open the chat/mail draft to attach it.
+  const send = (open) => run(async (f) => {
+    if (canShare(f)) return navigator.share({ files: [f], title: 'UGMS Receipt', text })
+    save(f); window.open(open, '_blank', 'noopener')
+  })
+  const btn = 'inline-flex items-center gap-1.5 border border-slate-200 dark:border-slate-600 rounded px-3 py-2 text-sm font-medium disabled:opacity-50'
+  return (
+    <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-700">
+      <p className="text-slate-500 mb-2">Share receipt</p>
+      <div className="flex flex-wrap gap-2">
+        <button disabled={busy} className={`${btn} text-emerald-600`} onClick={send(`https://wa.me/?text=${encodeURIComponent(text)}`)}><Share2 size={15} />WhatsApp</button>
+        <button disabled={busy} className={`${btn} text-brand`} onClick={send(`mailto:?subject=${encodeURIComponent('UGMS Receipt ' + d.receipt_number)}&body=${encodeURIComponent(text)}`)}><Mail size={15} />Email</button>
+        <button disabled={busy} className={btn} onClick={run(async (f) => save(f))}><Download size={15} />Download</button>
+      </div>
+      <p className="text-xs text-slate-400 mt-2">On a computer the image is downloaded first — attach it in WhatsApp or the email.</p>
+    </div>
+  )
+}
+
 function Details({ id, onClose }) {
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
@@ -56,6 +86,7 @@ function Details({ id, onClose }) {
                 <tr className="border-t border-slate-200 dark:border-slate-700 font-semibold"><td colSpan={2} className="px-3 py-2">Total</td><td className="px-3 py-2 text-right">{inr(d.amount)}</td></tr>
               </tbody>
             </table>
+            <ShareBar d={d} setErr={setErr} />
             {d.scan_file && <button className="text-brand font-medium mt-4" onClick={() => openFile(`/api/uploads/${d.scan_file}`).catch((e) => setErr(e.message))}>View scanned receipt</button>}
           </>
         )}

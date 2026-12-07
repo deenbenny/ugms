@@ -16,8 +16,8 @@ const COLS = {
 }
 const DIGITAL_TYPES = ['UPI', 'Online Transfer']
 const SAMPLE = {
-  manual: ['31/12/2026,IF00001,Program Name,Sub Program Name,1000,Cash,REC-1001,,,Incharge A', '31/12/2026,IF00002,Program Name,Sub Program Name,2500,Cheque,REC-1002,123456,30/12/2026,Incharge A'],
-  digital: ['31/12/2026,IF00001,Program Name,Sub Program Name,1000,UPI,TXN-0001,Incharge A'],
+  manual: ['31/12/2026,UM00001,Program Name,Sub Program Name,1000,Cash,REC-1001,,,Incharge A', '31/12/2026,UM00002,Program Name,Sub Program Name,2500,Cheque,REC-1002,123456,30/12/2026,Incharge A'],
+  digital: ['31/12/2026,UM00001,Program Name,Sub Program Name,1000,UPI,TXN-0001,Incharge A'],
 }
 
 // Minimal RFC 4180 parser: quoted fields, escaped quotes, CRLF/LF.

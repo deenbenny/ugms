@@ -111,7 +111,9 @@ r.get('/donations/:id', (req, res) => {
   if (!d) return bad(res, 'Not found', 404)
   const lines = db.prepare(`SELECT l.sub_program_id, l.amount_paise, s.name AS sub_program, s.program_id, p.name AS program FROM donation_lines l JOIN sub_programs s ON s.id=l.sub_program_id JOIN programs p ON p.id=s.program_id WHERE l.donation_id=? ORDER BY l.id`).all(n)
     .map((l) => ({ ...l, amount: asRupees(l.amount_paise) }))
-  res.json({ ...donOut(d), donor_id: d.member_id ?? d.organization_id, lines, deposited: !!db.prepare('SELECT 1 FROM deposit_items WHERE donation_id=?').get(n) })
+  const u = db.prepare('SELECT name FROM users WHERE email=?').get(d.created_by)
+  const received_by = u?.name || String(d.created_by || '').split('@')[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
+  res.json({ ...donOut(d), received_by, donor_id: d.member_id ?? d.organization_id, lines, deposited: !!db.prepare('SELECT 1 FROM deposit_items WHERE donation_id=?').get(n) })
 })
 r.post('/donations', (req, res) => {
   const { data, error } = parseDonation(req.body || {}); if (error) return bad(res, error)

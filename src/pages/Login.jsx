@@ -32,7 +32,7 @@ export default function Login() {
       <div className="flex-1 flex flex-col items-center justify-center bg-gradient-to-b from-slate-50 to-indigo-50 p-6">
         <form onSubmit={submit} className="bg-white w-full max-w-[420px] shadow-2xl rounded-2xl px-10 pb-10 pt-24 relative mt-16">
           <div className="absolute -top-14 left-1/2 -translate-x-1/2 w-28 h-28 rounded-full bg-white shadow-lg ring-4 ring-white overflow-hidden">
-            <img src="/logo.png" alt="UGMS logo" className="w-full h-full object-cover scale-[1.08]" />
+            <img src="/logo.png" alt="UGMS logo" className="w-full h-full object-cover" />
           </div>
           <h1 className="text-2xl font-semibold text-center">Welcome</h1>
           <div className="mb-8" />

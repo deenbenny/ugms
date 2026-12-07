@@ -14,8 +14,8 @@ if (!has('families')) {
 db.exec('BEGIN')
 for (let i = 1; i <= 24; i++) {
   const nm = `${pick(first, i)} ${pick(last, i * 3)}`
-  const fid = Number(addFamily.run(`IFF${String(i).padStart(5, '0')}`, nm, pick(REGIONS, i), `90000${String(10000 + i)}`, pick(INCHARGES, i)).lastInsertRowid)
-  addMember.run(`IF${String(i).padStart(5, '0')}`, fid, `${pick(['Mr.', 'Mrs.', 'Ms.'], i)} ${nm}`, `90000${String(10000 + i)}`, pick(INCHARGES, i), `-${i * 9} days`)
+  const fid = Number(addFamily.run(`UFM${String(i).padStart(5, '0')}`, nm, pick(REGIONS, i), `90000${String(10000 + i)}`, pick(INCHARGES, i)).lastInsertRowid)
+  addMember.run(`UM${String(i).padStart(5, '0')}`, fid, `${pick(['Mr.', 'Mrs.', 'Ms.'], i)} ${nm}`, `90000${String(10000 + i)}`, pick(INCHARGES, i), `-${i * 9} days`)
 }
 ;['Grace Community Trust', 'Hope Ministries', 'Lakeview Church'].forEach((n, i) =>
   addOrg.run(`II${String(i + 1).padStart(5, '0')}`, n, pick(REGIONS, i), pick(DONOR_TYPES, i + 1), `80000${String(20000 + i)}`, pick(INCHARGES, i), `-${i * 30} days`))
