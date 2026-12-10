@@ -4,7 +4,7 @@ const store = () => (localStorage.getItem(TOKEN) ? localStorage : sessionStorage
 export const getToken = () => localStorage.getItem(TOKEN) || sessionStorage.getItem(TOKEN)
 export const isAuthed = () => !!getToken()
 export const getUser = () => {
-  try { return { email: JSON.parse(atob(getToken().split('.')[1])).email } } catch { return null }
+  try { const t = JSON.parse(atob(getToken().split('.')[1])); return { email: t.email, name: t.name } } catch { return null }
 }
 export const logout = () => { localStorage.removeItem(TOKEN); sessionStorage.removeItem(TOKEN) }
 

@@ -4,7 +4,7 @@ import { getUser } from '../auth'
 import { Card, Empty, Table, Bars } from '../components/Card'
 import { Spinner, inr, fmtDate } from '../components/ui'
 
-const nameOf = () => { const e = getUser()?.email || ''; return e.split('@')[0] || 'User' }
+const nameOf = () => { const u = getUser(); return u?.name || (u?.email || '').split('@')[0] || 'User' }
 
 export default function Dashboard() {
   const [fy, setFy] = useState('')

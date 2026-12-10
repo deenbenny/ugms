@@ -39,15 +39,15 @@ app.post('/api/auth/login', async (req, res) => {
   const { email, password, remember } = req.body || {}
   if (typeof email !== 'string' || typeof password !== 'string') return res.status(400).json({ error: 'Email and password are required.' })
   if (blocked(req.ip)) return res.status(429).json({ error: 'Too many attempts. Try again later.' })
-  const user = await db.prepare('SELECT id, email, password_hash FROM users WHERE email = ?').get(email.trim().toLowerCase())
+  const user = await db.prepare('SELECT id, email, name, password_hash FROM users WHERE email = ?').get(email.trim().toLowerCase())
   const ok = await bcrypt.compare(password, user?.password_hash || DUMMY)
   if (!user || !ok) {
     fails.get(req.ip).push(Date.now())
     return res.status(401).json({ error: 'Invalid email or password.' })
   }
   fails.delete(req.ip)
-  const token = jwt.sign({ sub: user.id, email: user.email }, JWT_SECRET, { expiresIn: remember ? '30d' : '8h' })
-  res.json({ token, user: { email: user.email } })
+  const token = jwt.sign({ sub: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: remember ? '30d' : '8h' })
+  res.json({ token, user: { email: user.email, name: user.name } })
 })
 
 app.get('/api/auth/me', requireAuth, (req, res) => res.json({ user: { email: req.user.email } }))
