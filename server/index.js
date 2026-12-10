@@ -50,7 +50,11 @@ app.post('/api/auth/login', async (req, res) => {
   res.json({ token, user: { email: user.email, name: user.name } })
 })
 
-app.get('/api/auth/me', requireAuth, (req, res) => res.json({ user: { email: req.user.email } }))
+app.get('/api/auth/me', requireAuth, async (req, res) => {
+  const u = await db.prepare('SELECT email, name, sex, created_at FROM users WHERE id = ?').get(req.user.sub)
+  if (!u) return res.status(401).json({ error: 'Unauthorized' })
+  res.json({ user: u })
+})
 
 app.use('/api', requireAuth, donors, programs, receipts, tasks, imports, master, boxes, reports, dashboard)
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }))

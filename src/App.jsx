@@ -6,6 +6,7 @@ import Sidebar from './components/Sidebar'
 import Topbar from './components/Topbar'
 import Dashboard from './pages/Dashboard'
 import RecentActivity from './pages/RecentActivity'
+import Profile from './pages/Profile'
 import Placeholder from './pages/Placeholder'
 import Family from './pages/donor/Family'
 import Member from './pages/donor/Member'
@@ -51,6 +52,7 @@ export default function App() {
       <Route element={<Shell dark={dark} setDark={setDark} />}>
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/profile" element={<Profile />} />
         <Route path="/recent-activity" element={<RecentActivity />} />
         <Route path="/donor/family" element={<Family />} />
         <Route path="/donor/member" element={<Member />} />

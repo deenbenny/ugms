@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS users (
   name TEXT,
   created_at ${T}
 );
+ALTER TABLE users ADD COLUMN IF NOT EXISTS sex TEXT;
 CREATE TABLE IF NOT EXISTS families (
   id ${ID},
   family_number TEXT UNIQUE,

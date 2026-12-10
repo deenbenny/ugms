@@ -7,9 +7,11 @@ export default function Topbar({ dark, setDark, onMenu, onCollapse, collapsed })
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const box = useRef(null)
+  const ubox = useRef(null)
+  const [umenu, setUmenu] = useState(false)
   useEffect(() => {
-    const h = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false) }
-    const k = (e) => e.key === 'Escape' && setOpen(false)
+    const h = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); if (ubox.current && !ubox.current.contains(e.target)) setUmenu(false) }
+    const k = (e) => e.key === 'Escape' && (setOpen(false), setUmenu(false))
     document.addEventListener('mousedown', h); document.addEventListener('keydown', k)
     return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k) }
   }, [])
@@ -22,7 +24,15 @@ export default function Topbar({ dark, setDark, onMenu, onCollapse, collapsed })
       <div className="flex items-center gap-3 md:gap-5 text-slate-500">
         <button onClick={() => setDark(!dark)} aria-label="Toggle theme">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
         <button onClick={fullscreen} aria-label="Fullscreen" className="hidden md:block"><Maximize size={18} /></button>
-        <button title="Sign out" onClick={() => { logout(); navigate('/auth/login') }} className="h-9 px-3 rounded-full bg-brand text-white text-sm font-semibold flex items-center justify-center whitespace-nowrap max-w-[11rem] sm:max-w-none truncate">{user?.name || (user?.email || 'User').split('@')[0]}</button>
+        <div className="relative" ref={ubox}>
+          <button onClick={() => setUmenu(!umenu)} aria-expanded={umenu} className="h-9 px-3 rounded-full bg-brand text-white text-sm font-semibold flex items-center justify-center whitespace-nowrap max-w-[11rem] sm:max-w-none truncate">{user?.name || (user?.email || 'User').split('@')[0]}</button>
+          {umenu && (
+            <div role="menu" className="absolute right-0 mt-3 w-40 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded shadow-lg z-30 py-1 text-sm">
+              <button onClick={() => { setUmenu(false); navigate('/profile') }} className="w-full text-left px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-700">Profile</button>
+              <button onClick={() => { logout(); navigate('/auth/login') }} className="w-full text-left px-4 py-2.5 text-red-600 hover:bg-slate-50 dark:hover:bg-slate-700">Logout</button>
+            </div>
+          )}
+        </div>
         <div className="relative hidden sm:block" ref={box}>
           <button onClick={() => setOpen(!open)} aria-label="Settings" aria-expanded={open} className="hover:text-brand"><Settings size={18} /></button>
           {open && (
