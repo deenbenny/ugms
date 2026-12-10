@@ -37,7 +37,7 @@ function Shell({ dark, setDark }) {
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
         <Topbar dark={dark} setDark={setDark} onMenu={() => setMenu(true)} onCollapse={toggleSidebar} collapsed={collapsed} />
         <main className="flex-1 p-4 md:p-7"><Outlet /></main>
-        <footer className="text-center text-sm py-5 bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700">Copyright © 2026 UGMS. All rights reserved</footer>
+        <footer className="text-center text-sm py-5 bg-brand-band text-white dark:bg-slate-800">Copyright © 2026 UGMS. All rights reserved</footer>
       </div>
     </div>
   )

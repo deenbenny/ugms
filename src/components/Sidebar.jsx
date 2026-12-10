@@ -30,7 +30,7 @@ export default function Sidebar({ open, onClose, collapsed }) {
   return (
     <>
     {open && <div className="fixed inset-0 z-30 bg-slate-900/50 md:hidden" onClick={onClose} aria-hidden="true" />}
-    <aside className={`w-64 shrink-0 bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 min-h-screen fixed inset-y-0 left-0 z-40 overflow-y-auto transition-transform md:static md:translate-x-0 md:overflow-visible ${collapsed ? 'md:hidden' : ''} ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+    <aside className={`w-64 shrink-0 bg-[#fcf6fc] dark:bg-slate-800 border-r border-[#ead3ea] dark:border-slate-700 min-h-screen fixed inset-y-0 left-0 z-40 overflow-y-auto transition-transform md:static md:translate-x-0 md:overflow-visible ${collapsed ? 'md:hidden' : ''} ${open ? 'translate-x-0' : '-translate-x-full'}`}>
       <div className="h-[70px] flex items-center justify-center border-b border-slate-200 dark:border-slate-700">
         <img src="/logo.png" alt="UGMS logo" className="w-11 h-11 rounded-full object-cover scale-[1.08] mr-3" /><span className="text-2xl font-bold text-brand tracking-tight">UGMS</span>
       </div>
