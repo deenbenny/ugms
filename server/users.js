@@ -1,4 +1,4 @@
-// Usage:
+// Usage (needs DATABASE_URL):
 //   UGMS_PASSWORD='...' node server/users.js add <email>   (creates, or resets password if it exists)
 //   node server/users.js delete <email>
 //   node server/users.js name <email> "Full Name"   (name shown as 'Received By' on receipts)
@@ -11,15 +11,16 @@ const email = rawEmail?.trim().toLowerCase()
 if (cmd === 'add') {
   const pw = process.env.UGMS_PASSWORD
   if (!email || !pw) { console.error('Need <email> and UGMS_PASSWORD env var'); process.exit(1) }
-  db.prepare(`INSERT INTO users (email, password_hash) VALUES (?, ?)
+  await db.prepare(`INSERT INTO users (email, password_hash) VALUES (?, ?)
               ON CONFLICT(email) DO UPDATE SET password_hash = excluded.password_hash`).run(email, bcrypt.hashSync(pw, 12))
   console.log('saved', email)
 } else if (cmd === 'delete') {
-  const r = db.prepare('DELETE FROM users WHERE email = ?').run(email)
+  const r = await db.prepare('DELETE FROM users WHERE email = ?').run(email)
   console.log(r.changes ? 'deleted' : 'no such user', email)
 } else if (cmd === 'name') {
-  const r = db.prepare('UPDATE users SET name = ? WHERE email = ?').run((fullName || '').trim() || null, email)
+  const r = await db.prepare('UPDATE users SET name = ? WHERE email = ?').run((fullName || '').trim() || null, email)
   console.log(r.changes ? 'updated' : 'no such user', email)
 } else if (cmd === 'list') {
-  console.table(db.prepare('SELECT id, email, name, created_at FROM users').all())
+  console.table(await db.prepare('SELECT id, email, name, created_at FROM users').all())
 } else { console.error('Usage: add|delete|name|list'); process.exit(1) }
+await db.close()

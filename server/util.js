@@ -7,11 +7,11 @@ export const paging = (q) => {
   const page = Math.max(1, parseInt(q.page) || 1)
   return { size, offset: (page - 1) * size }
 }
-// "col LIKE ?" built from a whitelist of columns, never from user-supplied names.
+// "col ILIKE ?" (case-insensitive) built from a whitelist of columns, never from user-supplied names.
 export const like = (cols, q) => {
   const text = str(q.q)
   const col = cols[q.field] || Object.values(cols)[0]
-  return text ? { sql: `${col} LIKE ? ESCAPE '\\'`, arg: `%${text.replace(/[\\%_]/g, '\\$&')}%` } : null
+  return text ? { sql: `${col} ILIKE ? ESCAPE '\\'`, arg: `%${text.replace(/[\\%_]/g, '\\$&')}%` } : null
 }
 export const idParam = (req, res) => {
   const n = Number(req.params.id)
@@ -29,8 +29,3 @@ export const toPaise = (v) => {
   return Number.isFinite(n) && n > 0 && n <= 1e9 ? Math.round(n * 100) : null
 }
 export const asRupees = (p) => p / 100
-// Run fn inside a transaction; roll back on any throw.
-export const tx = (db, fn) => {
-  db.exec('BEGIN')
-  try { const r = fn(); db.exec('COMMIT'); return r } catch (e) { db.exec('ROLLBACK'); throw e }
-}

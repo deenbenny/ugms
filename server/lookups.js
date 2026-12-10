@@ -29,11 +29,20 @@ const SEEDS = {
   country: [['India', '']],
   state: [['Tamil Nadu', ''], ['Karnataka', ''], ['Kerala', ''], ['Telangana', ''], ['Andhra Pradesh', '']],
 }
-const has = db.prepare('SELECT 1 FROM master_items WHERE kind=? LIMIT 1')
 const ins = db.prepare('INSERT INTO master_items (kind, name, description) VALUES (?,?,?)')
-for (const [kind, items] of Object.entries(SEEDS)) if (!has.get(kind)) items.forEach(([n, d]) => ins.run(kind, n, d))
+for (const [kind, items] of Object.entries(SEEDS)) {
+  if (!(await db.get('SELECT 1 FROM master_items WHERE kind=? LIMIT 1', kind))) for (const [n, d] of items) await ins.run(kind, n, d)
+}
 
-export const names = (kind) => db.prepare('SELECT name FROM master_items WHERE kind=? AND active=1 ORDER BY id').all(kind).map((r) => r.name)
+// Active names per kind, kept in memory so validation stays synchronous. Call loadNames() after Master Data changes.
+let cache = {}
+export async function loadNames() {
+  const next = {}
+  for (const r of await db.all('SELECT kind, name FROM master_items WHERE active=1 ORDER BY id')) (next[r.kind] ||= []).push(r.name)
+  cache = next
+}
+await loadNames()
+export const names = (kind) => cache[kind] || []
 export const regions = () => names('region')
 export const donorTypes = () => names('donor_type')
 export const paymentTypes = () => names('payment_type')

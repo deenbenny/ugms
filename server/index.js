@@ -1,4 +1,5 @@
 import express from 'express'
+import 'express-async-errors' // lets async route handlers throw into the error handler below
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -38,7 +39,7 @@ app.post('/api/auth/login', async (req, res) => {
   const { email, password, remember } = req.body || {}
   if (typeof email !== 'string' || typeof password !== 'string') return res.status(400).json({ error: 'Email and password are required.' })
   if (blocked(req.ip)) return res.status(429).json({ error: 'Too many attempts. Try again later.' })
-  const user = db.prepare('SELECT id, email, password_hash FROM users WHERE email = ?').get(email.trim().toLowerCase())
+  const user = await db.prepare('SELECT id, email, password_hash FROM users WHERE email = ?').get(email.trim().toLowerCase())
   const ok = await bcrypt.compare(password, user?.password_hash || DUMMY)
   if (!user || !ok) {
     fails.get(req.ip).push(Date.now())
@@ -67,8 +68,8 @@ app.use((err, req, res, next) => {
 })
 
 // First start on a new host: create the first login from env vars (only when there are no users yet).
-if (!db.prepare('SELECT 1 FROM users LIMIT 1').get() && process.env.UGMS_ADMIN_EMAIL && process.env.UGMS_ADMIN_PASSWORD) {
-  db.prepare('INSERT INTO users (email, password_hash) VALUES (?, ?)').run(process.env.UGMS_ADMIN_EMAIL.trim().toLowerCase(), bcrypt.hashSync(process.env.UGMS_ADMIN_PASSWORD, 12))
+if (!await db.get('SELECT 1 FROM users LIMIT 1') && process.env.UGMS_ADMIN_EMAIL && process.env.UGMS_ADMIN_PASSWORD) {
+  await db.prepare('INSERT INTO users (email, password_hash) VALUES (?, ?)').run(process.env.UGMS_ADMIN_EMAIL.trim().toLowerCase(), bcrypt.hashSync(process.env.UGMS_ADMIN_PASSWORD, 12))
   console.log('Created first user', process.env.UGMS_ADMIN_EMAIL)
 }
 app.listen(PORT, HOST, () => console.log(`UGMS API on http://${HOST}:${PORT}`))

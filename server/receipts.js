@@ -1,38 +1,38 @@
 import express, { Router } from 'express'
-import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { db } from './db.js'
+import { db, NOW } from './db.js'
 import { INCHARGES, REFERENCE_REQUIRED, ACCOUNTS, paymentTypes } from './lookups.js'
-import { str, bad, paging, like, idParam, isDate, today, toPaise, asRupees, tx } from './util.js'
-import { saveUpload, uploadExists, UPLOAD_DIR, FILE_RE, MIME } from './files.js'
+import { str, bad, paging, like, idParam, isDate, today, toPaise, asRupees } from './util.js'
+import { saveUpload, uploadExists, readUpload, FILE_RE, MIME } from './files.js'
 
 const r = Router()
 
 /* ---------- Uploads (scanned receipts) ---------- */
-r.post('/uploads', express.raw({ type: '*/*', limit: '10mb' }), (req, res) => {
+r.post('/uploads', express.raw({ type: '*/*', limit: '10mb' }), async (req, res) => {
   if (!Buffer.isBuffer(req.body) || !req.body.length) return bad(res, 'Choose a file to upload.')
   try {
     const name = decodeURIComponent(req.get('x-filename') || 'file')
-    res.status(201).json({ file: saveUpload(req.body, name, req.user.email), name })
+    res.status(201).json({ file: await saveUpload(req.body, name, req.user.email), name })
   } catch (e) { bad(res, e.message, e.status || 500) }
 })
-r.get('/uploads/:file', (req, res) => {
+r.get('/uploads/:file', async (req, res) => {
   const f = req.params.file
-  if (!FILE_RE.test(f) || !db.prepare('SELECT 1 FROM uploads WHERE file=?').get(f)) return bad(res, 'Not found', 404)
+  const data = await readUpload(f)
+  if (!data) return bad(res, 'Not found', 404)
   res.set({ 'Content-Type': MIME[path.extname(f).slice(1)], 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'" })
-  res.send(readFileSync(path.join(UPLOAD_DIR, f)))
+  res.send(data)
 })
 
 /* ---------- Donations ---------- */
 const DON_FROM = `FROM donations d LEFT JOIN members m ON m.id=d.member_id LEFT JOIN families f ON f.id=m.family_id LEFT JOIN organizations o ON o.id=d.organization_id`
 const DON_COLS = `d.*, COALESCE(m.name, o.name) AS donor_name, COALESCE(f.region, o.region) AS region, CASE WHEN d.member_id IS NOT NULL THEN 'Member' ELSE 'Organization' END AS source,
-  (SELECT GROUP_CONCAT(sp.name, ', ') FROM donation_lines l JOIN sub_programs sp ON sp.id=l.sub_program_id WHERE l.donation_id=d.id) AS sub_programs`
+  (SELECT STRING_AGG(sp.name, ', ') FROM donation_lines l JOIN sub_programs sp ON sp.id=l.sub_program_id WHERE l.donation_id=d.id) AS sub_programs`
 const donOut = (x) => ({ ...x, amount: asRupees(x.amount_paise), collection_box: !!x.collection_box })
 
-export function parseDonation(b) {
+export async function parseDonation(b) {
   const source = b.source === 'Organization' ? 'Organization' : 'Member'
   const donorId = Number(b.donor_id)
-  const donor = db.prepare(`SELECT id FROM ${source === 'Member' ? 'members' : 'organizations'} WHERE id=?`).get(donorId)
+  const donor = await db.prepare(`SELECT id FROM ${source === 'Member' ? 'members' : 'organizations'} WHERE id=?`).get(donorId)
   if (!donor) return { error: 'Select a donor.' }
   if (!isDate(b.donation_date) || b.donation_date > today()) return { error: 'Enter a valid donation date (not in the future).' }
   const incharge = str(b.incharge)
@@ -42,7 +42,7 @@ export function parseDonation(b) {
   if (!Array.isArray(b.lines) || b.lines.length < 1 || b.lines.length > 20) return { error: 'Add at least one program allocation.' }
   const lines = [], seen = new Set()
   for (const l of b.lines) {
-    const sp = db.prepare('SELECT s.id FROM sub_programs s JOIN programs p ON p.id=s.program_id WHERE s.id=? AND s.active=1 AND p.active=1').get(Number(l?.sub_program_id))
+    const sp = await db.prepare('SELECT s.id FROM sub_programs s JOIN programs p ON p.id=s.program_id WHERE s.id=? AND s.active=1 AND p.active=1').get(Number(l?.sub_program_id))
     const amount = toPaise(l?.amount)
     if (!sp) return { error: 'Select a program and sub program for every allocation.' }
     if (amount === null) return { error: 'Every allocation needs an amount greater than zero.' }
@@ -57,7 +57,7 @@ export function parseDonation(b) {
   if (needRef && !reference_no) return { error: `Enter the ${payment_type} number.` }
   if (needRef && (!isDate(cheque_date))) return { error: `Enter the ${payment_type} date.` }
   if (needRef && !scan_file) return { error: 'Upload the scanned copy of the receipt.' }
-  if (scan_file && !uploadExists(scan_file)) return { error: 'The uploaded file was not found. Upload it again.' }
+  if (scan_file && !(await uploadExists(scan_file))) return { error: 'The uploaded file was not found. Upload it again.' }
   const collection_box = b.collection_box ? 1 : 0, collection_box_no = str(b.collection_box_no)
   if (collection_box && (!collection_box_no || collection_box_no.length > 30)) return { error: 'Enter the collection box allocation number.' }
   const notes = str(b.notes)
@@ -67,32 +67,32 @@ export function parseDonation(b) {
   return { data: { source, donor_id: donor.id, donation_date: b.donation_date, incharge, payment_type, reference_no: needRef || reference_no ? reference_no : '', cheque_date: needRef ? cheque_date : '', scan_file, collection_box, collection_box_no: collection_box ? collection_box_no : '', notes, receipt: b.auto_receipt ? null : receipt, lines, total } }
 }
 
-// Caller must run this inside a transaction (see tx in util.js).
-export function insertDonation(d, user, status = 'Pending') {
+// Caller must run this inside db.tx(); t is the transaction handle.
+export async function insertDonation(t, d, user, status = 'Pending') {
   {
-    const info = db.prepare(`INSERT INTO donations (receipt_number,donation_date,member_id,organization_id,incharge,payment_type,reference_no,cheque_date,collection_box,collection_box_no,scan_file,notes,amount_paise,status,created_by)
+    const info = await t.prepare(`INSERT INTO donations (receipt_number,donation_date,member_id,organization_id,incharge,payment_type,reference_no,cheque_date,collection_box,collection_box_no,scan_file,notes,amount_paise,status,created_by)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(d.receipt || `TMP${Date.now()}${Math.random()}`, d.donation_date, d.source === 'Member' ? d.donor_id : null, d.source === 'Organization' ? d.donor_id : null,
       d.incharge, d.payment_type, d.reference_no, d.cheque_date, d.collection_box, d.collection_box_no, d.scan_file, d.notes, d.total, status, user)
     const id = Number(info.lastInsertRowid)
-    const ins = db.prepare('INSERT INTO donation_lines (donation_id,sub_program_id,amount_paise) VALUES (?,?,?)')
-    for (const l of d.lines) ins.run(id, l.sub_program_id, l.amount)
+    const ins = t.prepare('INSERT INTO donation_lines (donation_id,sub_program_id,amount_paise) VALUES (?,?,?)')
+    for (const l of d.lines) await ins.run(id, l.sub_program_id, l.amount)
     const receipt = d.receipt || `IRN${10100000 + id}`
-    if (!d.receipt) db.prepare('UPDATE donations SET receipt_number=? WHERE id=?').run(receipt, id)
+    if (!d.receipt) await t.prepare('UPDATE donations SET receipt_number=? WHERE id=?').run(receipt, id)
     return { id, receipt }
   }
 }
 const dup = (res, e) => (/UNIQUE/.test(e.message) ? bad(res, 'That receipt number already exists.', 409) : (() => { throw e })())
 
-r.get('/donations/available', (req, res) => {
+r.get('/donations/available', async (req, res) => {
   const conds = ["d.status='Approved'", 'd.id NOT IN (SELECT donation_id FROM deposit_items)'], args = []
   if (paymentTypes().includes(req.query.payment_type)) { conds.push('d.payment_type=?'); args.push(req.query.payment_type) }
   if (str(req.query.user)) { conds.push('d.created_by=?'); args.push(str(req.query.user)) }
   const q = like({ q: 'd.receipt_number' }, { q: req.query.q })
   if (q) { conds.push(q.sql); args.push(q.arg) }
-  const rows = db.prepare(`SELECT ${DON_COLS} ${DON_FROM} WHERE ${conds.join(' AND ')} ORDER BY d.donation_date DESC, d.id DESC LIMIT 200`).all(...args)
+  const rows = await db.prepare(`SELECT ${DON_COLS} ${DON_FROM} WHERE ${conds.join(' AND ')} ORDER BY d.donation_date DESC, d.id DESC LIMIT 200`).all(...args)
   res.json(rows.map(donOut))
 })
-r.get('/donations', (req, res) => {
+r.get('/donations', async (req, res) => {
   const { size, offset } = paging(req.query)
   const conds = [], args = []
   const w = like({ receipt: 'd.receipt_number', donor: 'm.name', organization: 'o.name' }, req.query)
@@ -102,55 +102,55 @@ r.get('/donations', (req, res) => {
   if (['Pending', 'Approved'].includes(req.query.status)) { conds.push('d.status = ?'); args.push(req.query.status) }
   if (str(req.query.user)) { conds.push('d.created_by = ?'); args.push(str(req.query.user)) }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
-  const total = db.prepare(`SELECT COUNT(*) c ${DON_FROM} ${where}`).get(...args).c
-  res.json({ total, rows: db.prepare(`SELECT ${DON_COLS} ${DON_FROM} ${where} ORDER BY d.donation_date DESC, d.id DESC LIMIT ? OFFSET ?`).all(...args, size, offset).map(donOut) })
+  const total = (await db.prepare(`SELECT COUNT(*) c ${DON_FROM} ${where}`).get(...args)).c
+  res.json({ total, rows: (await db.prepare(`SELECT ${DON_COLS} ${DON_FROM} ${where} ORDER BY d.donation_date DESC, d.id DESC LIMIT ? OFFSET ?`).all(...args, size, offset)).map(donOut) })
 })
-r.get('/donations/:id', (req, res) => {
+r.get('/donations/:id', async (req, res) => {
   const n = idParam(req, res); if (n === null) return
-  const d = db.prepare(`SELECT ${DON_COLS} ${DON_FROM} WHERE d.id=?`).get(n)
+  const d = await db.prepare(`SELECT ${DON_COLS} ${DON_FROM} WHERE d.id=?`).get(n)
   if (!d) return bad(res, 'Not found', 404)
-  const lines = db.prepare(`SELECT l.sub_program_id, l.amount_paise, s.name AS sub_program, s.program_id, p.name AS program FROM donation_lines l JOIN sub_programs s ON s.id=l.sub_program_id JOIN programs p ON p.id=s.program_id WHERE l.donation_id=? ORDER BY l.id`).all(n)
+  const lines = (await db.prepare(`SELECT l.sub_program_id, l.amount_paise, s.name AS sub_program, s.program_id, p.name AS program FROM donation_lines l JOIN sub_programs s ON s.id=l.sub_program_id JOIN programs p ON p.id=s.program_id WHERE l.donation_id=? ORDER BY l.id`).all(n))
     .map((l) => ({ ...l, amount: asRupees(l.amount_paise) }))
-  const u = db.prepare('SELECT name FROM users WHERE email=?').get(d.created_by)
+  const u = await db.prepare('SELECT name FROM users WHERE email=?').get(d.created_by)
   const received_by = u?.name || String(d.created_by || '').split('@')[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
-  res.json({ ...donOut(d), received_by, donor_id: d.member_id ?? d.organization_id, lines, deposited: !!db.prepare('SELECT 1 FROM deposit_items WHERE donation_id=?').get(n) })
+  res.json({ ...donOut(d), received_by, donor_id: d.member_id ?? d.organization_id, lines, deposited: !!await db.prepare('SELECT 1 FROM deposit_items WHERE donation_id=?').get(n) })
 })
-r.post('/donations', (req, res) => {
-  const { data, error } = parseDonation(req.body || {}); if (error) return bad(res, error)
-  try { res.status(201).json(tx(db, () => insertDonation(data, req.user.email))) } catch (e) { dup(res, e) }
+r.post('/donations', async (req, res) => {
+  const { data, error } = await parseDonation(req.body || {}); if (error) return bad(res, error)
+  try { res.status(201).json(await db.tx((t) => insertDonation(t, data, req.user.email))) } catch (e) { dup(res, e) }
 })
-r.put('/donations/:id', (req, res) => {
+r.put('/donations/:id', async (req, res) => {
   const n = idParam(req, res); if (n === null) return
-  const cur = db.prepare('SELECT status, receipt_number FROM donations WHERE id=?').get(n)
+  const cur = await db.prepare('SELECT status, receipt_number FROM donations WHERE id=?').get(n)
   if (!cur) return bad(res, 'Not found', 404)
   if (cur.status !== 'Pending') return bad(res, 'Only pending donations can be edited.', 409)
-  const { data: d, error } = parseDonation(req.body || {}); if (error) return bad(res, error)
+  const { data: d, error } = await parseDonation(req.body || {}); if (error) return bad(res, error)
   try {
-    tx(db, () => {
-      db.prepare(`UPDATE donations SET receipt_number=?,donation_date=?,member_id=?,organization_id=?,incharge=?,payment_type=?,reference_no=?,cheque_date=?,collection_box=?,collection_box_no=?,scan_file=?,notes=?,amount_paise=? WHERE id=?`)
+    await db.tx(async (t) => {
+      await t.prepare(`UPDATE donations SET receipt_number=?,donation_date=?,member_id=?,organization_id=?,incharge=?,payment_type=?,reference_no=?,cheque_date=?,collection_box=?,collection_box_no=?,scan_file=?,notes=?,amount_paise=? WHERE id=?`)
         .run(d.receipt || cur.receipt_number, d.donation_date, d.source === 'Member' ? d.donor_id : null, d.source === 'Organization' ? d.donor_id : null, d.incharge, d.payment_type, d.reference_no, d.cheque_date, d.collection_box, d.collection_box_no, d.scan_file, d.notes, d.total, n)
-      db.prepare('DELETE FROM donation_lines WHERE donation_id=?').run(n)
-      const ins = db.prepare('INSERT INTO donation_lines (donation_id,sub_program_id,amount_paise) VALUES (?,?,?)')
-      for (const l of d.lines) ins.run(n, l.sub_program_id, l.amount)
+      await t.prepare('DELETE FROM donation_lines WHERE donation_id=?').run(n)
+      const ins = t.prepare('INSERT INTO donation_lines (donation_id,sub_program_id,amount_paise) VALUES (?,?,?)')
+      for (const l of d.lines) await ins.run(n, l.sub_program_id, l.amount)
     })
     res.json({ ok: true })
   } catch (e) { dup(res, e) }
 })
-r.patch('/donations/:id/approve', (req, res) => {
+r.patch('/donations/:id/approve', async (req, res) => {
   const n = idParam(req, res); if (n === null) return
-  const i = db.prepare("UPDATE donations SET status='Approved', approved_by=?, approved_at=datetime('now') WHERE id=? AND status='Pending'").run(req.user.email, n)
+  const i = await db.prepare(`UPDATE donations SET status='Approved', approved_by=?, approved_at=${NOW} WHERE id=? AND status='Pending'`).run(req.user.email, n)
   i.changes ? res.json({ ok: true }) : bad(res, 'Only pending donations can be approved.', 409)
 })
-r.delete('/donations/:id', (req, res) => {
+r.delete('/donations/:id', async (req, res) => {
   const n = idParam(req, res); if (n === null) return
-  const i = db.prepare("DELETE FROM donations WHERE id=? AND status='Pending'").run(n)
+  const i = await db.prepare("DELETE FROM donations WHERE id=? AND status='Pending'").run(n)
   i.changes ? res.json({ ok: true }) : bad(res, 'Only pending donations can be deleted.', 409)
 })
 
 /* ---------- Deposits ---------- */
 const DEP_COLS = 'dp.*'
 const depOut = (x) => ({ ...x, amount: asRupees(x.amount_paise), user: x.created_by })
-r.get('/deposits', (req, res) => {
+r.get('/deposits', async (req, res) => {
   const { size, offset } = paging(req.query)
   const conds = [], args = []
   const amt = Number(req.query.q)
@@ -161,17 +161,17 @@ r.get('/deposits', (req, res) => {
   if (['Pending', 'Approved'].includes(req.query.status)) { conds.push('dp.status = ?'); args.push(req.query.status) }
   if (str(req.query.user)) { conds.push('dp.created_by = ?'); args.push(str(req.query.user)) }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
-  const total = db.prepare(`SELECT COUNT(*) c FROM deposits dp ${where}`).get(...args).c
-  res.json({ total, rows: db.prepare(`SELECT ${DEP_COLS} FROM deposits dp ${where} ORDER BY dp.deposit_date DESC, dp.id DESC LIMIT ? OFFSET ?`).all(...args, size, offset).map(depOut) })
+  const total = (await db.prepare(`SELECT COUNT(*) c FROM deposits dp ${where}`).get(...args)).c
+  res.json({ total, rows: (await db.prepare(`SELECT ${DEP_COLS} FROM deposits dp ${where} ORDER BY dp.deposit_date DESC, dp.id DESC LIMIT ? OFFSET ?`).all(...args, size, offset)).map(depOut) })
 })
-r.get('/deposits/:id', (req, res) => {
+r.get('/deposits/:id', async (req, res) => {
   const n = idParam(req, res); if (n === null) return
-  const d = db.prepare('SELECT * FROM deposits WHERE id=?').get(n)
+  const d = await db.prepare('SELECT * FROM deposits WHERE id=?').get(n)
   if (!d) return bad(res, 'Not found', 404)
-  const items = db.prepare(`SELECT ${DON_COLS} ${DON_FROM} JOIN deposit_items i ON i.donation_id=d.id WHERE i.deposit_id=? ORDER BY d.id`).all(n).map(donOut)
+  const items = (await db.prepare(`SELECT ${DON_COLS} ${DON_FROM} JOIN deposit_items i ON i.donation_id=d.id WHERE i.deposit_id=? ORDER BY d.id`).all(n)).map(donOut)
   res.json({ ...depOut(d), items })
 })
-r.post('/deposits', (req, res) => {
+r.post('/deposits', async (req, res) => {
   const b = req.body || {}
   const ids = Array.isArray(b.donation_ids) ? [...new Set(b.donation_ids.map(Number))] : []
   const account = ACCOUNTS.find((a) => a.name === str(b.account_name))
@@ -182,22 +182,22 @@ r.post('/deposits', (req, res) => {
   if (!reference || reference.length > 50) return bad(res, 'Enter a deposit reference.')
   if (!isDate(b.deposit_date) || b.deposit_date > today()) return bad(res, 'Enter a valid deposit date (not in the future).')
   if (description.length > 500) return bad(res, 'Description is too long.')
-  if (scan && !uploadExists(scan)) return bad(res, 'The uploaded file was not found. Upload it again.')
+  if (scan && !(await uploadExists(scan))) return bad(res, 'The uploaded file was not found. Upload it again.')
   try {
-    const out = tx(db, () => {
+    const out = await db.tx(async (t) => {
       const marks = ids.map(() => '?').join(',')
-      const rows = db.prepare(`SELECT id, status, payment_type, amount_paise FROM donations WHERE id IN (${marks})`).all(...ids)
+      const rows = await t.prepare(`SELECT id, status, payment_type, amount_paise FROM donations WHERE id IN (${marks})`).all(...ids)
       if (rows.length !== ids.length) throw Object.assign(new Error('A selected donation no longer exists.'), { status: 409 })
       if (rows.some((x) => x.status !== 'Approved')) throw Object.assign(new Error('Only approved donations can be deposited.'), { status: 409 })
       if (rows.some((x) => x.payment_type !== b.payment_type)) throw Object.assign(new Error('All selected donations must use the chosen payment type.'), { status: 400 })
       const total = rows.reduce((s, x) => s + x.amount_paise, 0)
-      const info = db.prepare('INSERT INTO deposits (deposit_number,deposit_date,reference,account_name,bank,payment_type,description,scan_file,amount_paise,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      const info = await t.prepare('INSERT INTO deposits (deposit_number,deposit_date,reference,account_name,bank,payment_type,description,scan_file,amount_paise,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
         .run(`TMP${Date.now()}${Math.random()}`, b.deposit_date, reference, account.name, account.bank, b.payment_type, description, scan, total, req.user.email)
       const id = Number(info.lastInsertRowid)
-      const ins = db.prepare('INSERT INTO deposit_items (deposit_id, donation_id) VALUES (?,?)')
-      for (const i of ids) ins.run(id, i) // UNIQUE(donation_id) rejects double deposits
+      const ins = t.prepare('INSERT INTO deposit_items (deposit_id, donation_id) VALUES (?,?)')
+      for (const i of ids) await ins.run(id, i) // UNIQUE(donation_id) rejects double deposits
       const number = `IDN${40000 + id}`
-      db.prepare('UPDATE deposits SET deposit_number=? WHERE id=?').run(number, id)
+      await t.prepare('UPDATE deposits SET deposit_number=? WHERE id=?').run(number, id)
       return { id, deposit_number: number, amount: asRupees(total) }
     })
     res.status(201).json(out)
@@ -207,14 +207,14 @@ r.post('/deposits', (req, res) => {
     throw e
   }
 })
-r.patch('/deposits/:id/approve', (req, res) => {
+r.patch('/deposits/:id/approve', async (req, res) => {
   const n = idParam(req, res); if (n === null) return
-  const i = db.prepare("UPDATE deposits SET status='Approved', approved_by=?, approved_at=datetime('now') WHERE id=? AND status='Pending'").run(req.user.email, n)
+  const i = await db.prepare(`UPDATE deposits SET status='Approved', approved_by=?, approved_at=${NOW} WHERE id=? AND status='Pending'`).run(req.user.email, n)
   i.changes ? res.json({ ok: true }) : bad(res, 'Only pending deposits can be approved.', 409)
 })
-r.delete('/deposits/:id', (req, res) => {
+r.delete('/deposits/:id', async (req, res) => {
   const n = idParam(req, res); if (n === null) return
-  const i = db.prepare("DELETE FROM deposits WHERE id=? AND status='Pending'").run(n) // items cascade; donations become available again
+  const i = await db.prepare("DELETE FROM deposits WHERE id=? AND status='Pending'").run(n) // items cascade; donations become available again
   i.changes ? res.json({ ok: true }) : bad(res, 'Only pending deposits can be deleted.', 409)
 })
 

@@ -27,17 +27,17 @@ const send = (res, { summary = [], columns, rows, total }) => {
   const out = rows.slice(0, CAP).map((row) => { const o = { ...row }; for (const k of money_keys) o[k] = asRupees(o[k] || 0); return o })
   res.json({ summary, columns, rows: out, truncated: rows.length > CAP, total: total ?? rows.length })
 }
-const q = (sql, args) => db.prepare(sql).all(...args, CAP + 1)
+const q = (sql, args) => db.all(sql, ...args, CAP + 1)
 const amt = (rows, key = 'amount') => rows.reduce((s, x) => s + (x[key] || 0), 0)
 const card = (label, value, isMoney) => ({ label, value: isMoney ? asRupees(value) : value, money: !!isMoney })
 
-r.get('/reports/options', (req, res) => res.json({
+r.get('/reports/options', async (req, res) => res.json({
   incharges: INCHARGES, regions: regions(), donor_types: donorTypes(), payment_types: paymentTypes(), magazines: magazines(), genders: GENDERS,
-  programs: db.prepare('SELECT id, name FROM programs WHERE active=1 ORDER BY name').all(),
+  programs: await db.prepare('SELECT id, name FROM programs WHERE active=1 ORDER BY name').all(),
 }))
 
 /* Donor report: tab=member|organization */
-r.get('/reports/donor', (req, res) => {
+r.get('/reports/donor', async (req, res) => {
   const rg = range(req, res, false); if (!rg) return
   const tab = req.query.tab === 'organization' ? 'organization' : 'member'
   const c = [], a = []
@@ -52,8 +52,8 @@ r.get('/reports/donor', (req, res) => {
     eq('x.gender=?', pick(req.query.gender, GENDERS))
     eq('x.magazine=?', pick(req.query.magazine, magazines()))
     const amin = Number(req.query.age_min), amax = Number(req.query.age_max)
-    if (Number.isFinite(amin) && req.query.age_min !== '' && amin >= 0) { c.push("x.dob <> '' AND (julianday('now')-julianday(x.dob))/365.25 >= ?"); a.push(amin) }
-    if (Number.isFinite(amax) && req.query.age_max !== '' && amax >= 0) { c.push("x.dob <> '' AND (julianday('now')-julianday(x.dob))/365.25 <= ?"); a.push(amax) }
+    if (Number.isFinite(amin) && req.query.age_min !== '' && amin >= 0) { c.push("CASE WHEN x.dob <> '' THEN (current_date - x.dob::date) / 365.25 END >= ?"); a.push(amin) }
+    if (Number.isFinite(amax) && req.query.age_max !== '' && amax >= 0) { c.push("CASE WHEN x.dob <> '' THEN (current_date - x.dob::date) / 365.25 END <= ?"); a.push(amax) }
     sql = `SELECT x.donor_number, x.name, f.name AS family, f.region, x.donor_type, x.gender, x.magazine, x.dob, x.contact, x.incharge, x.membership_date
       FROM members x JOIN families f ON f.id=x.family_id ${c.length ? `WHERE ${c.join(' AND ')}` : ''} ORDER BY x.id DESC LIMIT ?`
     columns = [col('donor_number', 'Donor No'), col('name', 'Name'), col('family', 'Family'), col('region', 'Region'), col('donor_type', 'Donor Type'), col('gender', 'Gender'), col('magazine', 'Magazine'), col('dob', 'Date of Birth'), col('contact', 'Contact'), col('incharge', 'Incharge'), col('membership_date', 'Member Since')]
@@ -63,18 +63,18 @@ r.get('/reports/donor', (req, res) => {
     sql = `SELECT x.donor_number, x.name, x.region, x.donor_type, x.contact, x.email, x.city, x.incharge, x.membership_date FROM organizations x ${c.length ? `WHERE ${c.join(' AND ')}` : ''} ORDER BY x.id DESC LIMIT ?`
     columns = [col('donor_number', 'Donor No'), col('name', 'Name'), col('region', 'Region'), col('donor_type', 'Donor Type'), col('contact', 'Contact'), col('email', 'Email'), col('city', 'City'), col('incharge', 'Incharge'), col('membership_date', 'Member Since')]
   }
-  const rows = q(sql, a)
+  const rows = await q(sql, a)
   send(res, { summary: [card('Total Donors', rows.length)], columns, rows })
 })
 
 /* Birthday & wedding: tab=birthday|wedding; day range compared by month-day, wrapping over new year */
-r.get('/reports/birthday', (req, res) => {
+r.get('/reports/birthday', async (req, res) => {
   const rg = range(req, res); if (!rg) return
   const field = req.query.tab === 'wedding' ? 'wedding_date' : 'dob'
   const md = (s) => s.slice(5)
   const [f, t] = [md(rg.from), md(rg.to)]
   const cond = f <= t ? "substr(m.%F,6,5) BETWEEN ? AND ?" : "(substr(m.%F,6,5) >= ? OR substr(m.%F,6,5) <= ?)"
-  const rows = q(`SELECT m.donor_number, m.name, fa.name AS family, m.contact, m.incharge, m.${field} AS date, m.gender
+  const rows = await q(`SELECT m.donor_number, m.name, fa.name AS family, m.contact, m.incharge, m.${field} AS date, m.gender
     FROM members m JOIN families fa ON fa.id=m.family_id WHERE m.${field} <> '' AND ${cond.replaceAll('%F', field).replaceAll('m.' + field, 'm.' + field)}
     ${INCHARGES.includes(str(req.query.incharge)) ? 'AND m.incharge=?' : ''} ORDER BY substr(m.${field},6,5), m.name LIMIT ?`,
     [f, t, ...(INCHARGES.includes(str(req.query.incharge)) ? [str(req.query.incharge)] : [])])
@@ -88,7 +88,7 @@ const donationFilters = (req, c, a) => {
   const ic = pick(req.query.incharge, INCHARGES); if (ic) { c.push('d.incharge=?'); a.push(ic) }
   const rgn = pick(req.query.region, regions()); if (rgn) { c.push(`${REGION}=?`); a.push(rgn) }
 }
-r.get('/reports/donation', (req, res) => {
+r.get('/reports/donation', async (req, res) => {
   const rg = range(req, res); if (!rg) return
   const tab = ['donor', 'incharge', 'region', 'program'].includes(req.query.tab) ? req.query.tab : 'donor'
   const c = ["d.status='Approved'", 'd.donation_date BETWEEN ? AND ?'], a = [rg.from, rg.to]
@@ -96,25 +96,25 @@ r.get('/reports/donation', (req, res) => {
   const w = c.join(' AND ')
   let rows, columns
   if (tab === 'donor') {
-    rows = q(`SELECT d.receipt_number, d.donation_date AS date, ${DNUM} AS donor_number, ${DONOR} AS donor, d.payment_type, d.incharge, d.amount_paise AS amount
+    rows = await q(`SELECT d.receipt_number, d.donation_date AS date, ${DNUM} AS donor_number, ${DONOR} AS donor, d.payment_type, d.incharge, d.amount_paise AS amount
       FROM donations d ${JOIN_D} WHERE ${w} ORDER BY d.donation_date DESC, d.id DESC LIMIT ?`, a)
     columns = [col('receipt_number', 'Receipt No'), col('date', 'Date'), col('donor_number', 'Donor No'), col('donor', 'Donor'), col('payment_type', 'Payment Type'), col('incharge', 'Incharge'), money('amount', 'Amount')]
   } else if (tab === 'program') {
     const pid = Number(req.query.program_id); if (pid > 0) { c.push('p.id=?'); a.push(pid) }
-    rows = q(`SELECT p.name AS program, sp.name AS sub_program, COUNT(DISTINCT d.id) AS count, SUM(l.amount_paise) AS amount
+    rows = await q(`SELECT p.name AS program, sp.name AS sub_program, COUNT(DISTINCT d.id) AS count, SUM(l.amount_paise) AS amount
       FROM donation_lines l JOIN donations d ON d.id=l.donation_id ${JOIN_D} JOIN sub_programs sp ON sp.id=l.sub_program_id JOIN programs p ON p.id=sp.program_id
-      WHERE ${c.join(' AND ')} GROUP BY sp.id ORDER BY p.name, sp.name LIMIT ?`, a)
+      WHERE ${c.join(' AND ')} GROUP BY sp.id, p.id ORDER BY p.name, sp.name LIMIT ?`, a)
     columns = [col('program', 'Program'), col('sub_program', 'Sub Program'), col('count', 'Donations'), money('amount', 'Amount')]
   } else {
     const key = tab === 'incharge' ? 'd.incharge' : REGION
-    rows = q(`SELECT ${key} AS grp, COUNT(*) AS count, SUM(d.amount_paise) AS amount FROM donations d ${JOIN_D} WHERE ${w} GROUP BY ${key} ORDER BY amount DESC LIMIT ?`, a)
+    rows = await q(`SELECT ${key} AS grp, COUNT(*) AS count, SUM(d.amount_paise) AS amount FROM donations d ${JOIN_D} WHERE ${w} GROUP BY ${key} ORDER BY amount DESC LIMIT ?`, a)
     columns = [col('grp', tab === 'incharge' ? 'Incharge' : 'Region'), col('count', 'Donations'), money('amount', 'Amount')]
   }
   send(res, { summary: [card('Total Amount', amt(rows), true)], columns, rows })
 })
 
 /* Family donation: tab=family|member|organization|inactive */
-r.get('/reports/family-donation', (req, res) => {
+r.get('/reports/family-donation', async (req, res) => {
   const rg = range(req, res); if (!rg) return
   const tab = ['family', 'member', 'organization', 'inactive'].includes(req.query.tab) ? req.query.tab : 'family'
   const a = [rg.from, rg.to], inch = pick(req.query.incharge, INCHARGES), rgn = pick(req.query.region, regions())
@@ -125,7 +125,7 @@ r.get('/reports/family-donation', (req, res) => {
     columns = [col('family_number', 'Family No'), col('family', 'Family'), col('region', 'Region'), col('incharge', 'Incharge'), col('count', 'Donations'), money('amount', 'Amount')]
   } else if (tab === 'member') {
     sql = `SELECT m.donor_number, m.name, f.name AS family, f.region, m.incharge, COUNT(d.id) AS count, SUM(d.amount_paise) AS amount FROM donations d JOIN members m ON m.id=d.member_id JOIN families f ON f.id=m.family_id
-      WHERE d.status='Approved' AND d.donation_date BETWEEN ? AND ? ${inch ? 'AND m.incharge=?' : ''} ${rgn ? 'AND f.region=?' : ''} GROUP BY m.id ORDER BY amount DESC LIMIT ?`
+      WHERE d.status='Approved' AND d.donation_date BETWEEN ? AND ? ${inch ? 'AND m.incharge=?' : ''} ${rgn ? 'AND f.region=?' : ''} GROUP BY m.id, f.id ORDER BY amount DESC LIMIT ?`
     columns = [col('donor_number', 'Donor No'), col('name', 'Member'), col('family', 'Family'), col('region', 'Region'), col('incharge', 'Incharge'), col('count', 'Donations'), money('amount', 'Amount')]
   } else if (tab === 'organization') {
     sql = `SELECT o.donor_number, o.name, o.region, o.incharge, COUNT(d.id) AS count, SUM(d.amount_paise) AS amount FROM donations d JOIN organizations o ON o.id=d.organization_id
@@ -137,28 +137,28 @@ r.get('/reports/family-donation', (req, res) => {
     columns = [col('family_number', 'Family No'), col('family', 'Family'), col('region', 'Region'), col('contact', 'Contact'), col('incharge', 'Incharge')]
   }
   if (inch) a.push(inch); if (rgn) a.push(rgn)
-  const rows = q(sql, a)
+  const rows = await q(sql, a)
   send(res, { summary: tab === 'inactive' ? [card('Families without donations', rows.length)] : [card('Total Amount', amt(rows), true), card('Records', rows.length)], columns, rows })
 })
 
 /* Deposit report: approved deposits only */
-r.get('/reports/deposit', (req, res) => {
+r.get('/reports/deposit', async (req, res) => {
   const rg = range(req, res); if (!rg) return
   const c = ["dp.status='Approved'", 'dp.deposit_date BETWEEN ? AND ?'], a = [rg.from, rg.to]
   const pt = pick(req.query.payment_type, paymentTypes()); if (pt) { c.push('dp.payment_type=?'); a.push(pt) }
-  const rows = q(`SELECT dp.deposit_number, dp.deposit_date AS date, dp.reference, dp.account_name, dp.bank, dp.payment_type, (SELECT COUNT(*) FROM deposit_items i WHERE i.deposit_id=dp.id) AS receipts, dp.amount_paise AS amount, dp.approved_by
+  const rows = await q(`SELECT dp.deposit_number, dp.deposit_date AS date, dp.reference, dp.account_name, dp.bank, dp.payment_type, (SELECT COUNT(*) FROM deposit_items i WHERE i.deposit_id=dp.id) AS receipts, dp.amount_paise AS amount, dp.approved_by
     FROM deposits dp WHERE ${c.join(' AND ')} ORDER BY dp.deposit_date DESC, dp.id DESC LIMIT ?`, a)
   send(res, { summary: [card('Total Deposited', amt(rows), true), card('Deposits', rows.length)],
     columns: [col('deposit_number', 'Deposit No'), col('date', 'Date'), col('reference', 'Reference'), col('account_name', 'Account'), col('bank', 'Bank'), col('payment_type', 'Payment Type'), col('receipts', 'Receipts'), money('amount', 'Amount'), col('approved_by', 'Approved By')], rows })
 })
 
 /* Report for tally: tab=new (on/after 2026-04-01) | existing (before) */
-r.get('/reports/tally', (req, res) => {
+r.get('/reports/tally', async (req, res) => {
   const rg = range(req, res); if (!rg) return
   const tab = req.query.tab === 'existing' ? 'existing' : 'new'
   const c = ["d.status='Approved'", 'd.donation_date BETWEEN ? AND ?', tab === 'new' ? "d.donation_date >= '2026-04-01'" : "d.donation_date < '2026-04-01'"], a = [rg.from, rg.to]
   const pt = pick(req.query.payment_type, paymentTypes()); if (pt) { c.push('d.payment_type=?'); a.push(pt) }
-  const rows = q(`SELECT d.donation_date AS date, d.receipt_number, ${DONOR} AS donor, d.payment_type, p.name AS program, sp.name AS sub_program, l.amount_paise AS amount
+  const rows = await q(`SELECT d.donation_date AS date, d.receipt_number, ${DONOR} AS donor, d.payment_type, p.name AS program, sp.name AS sub_program, l.amount_paise AS amount
     FROM donation_lines l JOIN donations d ON d.id=l.donation_id ${JOIN_D} JOIN sub_programs sp ON sp.id=l.sub_program_id JOIN programs p ON p.id=sp.program_id
     WHERE ${c.join(' AND ')} ORDER BY d.donation_date, d.id LIMIT ?`, a)
   send(res, { summary: [card('Total Amount', amt(rows), true), card('Lines', rows.length)],
@@ -166,12 +166,12 @@ r.get('/reports/tally', (req, res) => {
 })
 
 /* Collection box report: allocations opened in range */
-r.get('/reports/collection-box', (req, res) => {
+r.get('/reports/collection-box', async (req, res) => {
   const rg = range(req, res); if (!rg) return
   const c = ['a.assigned_date BETWEEN ? AND ?'], a = [rg.from, rg.to]
   const ic = pick(req.query.incharge, INCHARGES); if (ic) { c.push('a.incharge=?'); a.push(ic) }
   if (['Active', 'Returned'].includes(req.query.status)) { c.push('a.status=?'); a.push(req.query.status) }
-  const rows = q(`SELECT b.box_number, COALESCE(m.name, o.name) AS donor, a.incharge, a.assigned_date, a.opening_date, a.status, a.return_reason, a.returned_date
+  const rows = await q(`SELECT b.box_number, COALESCE(m.name, o.name) AS donor, a.incharge, a.assigned_date, a.opening_date, a.status, a.return_reason, a.returned_date
     FROM box_allocations a JOIN collection_boxes b ON b.id=a.box_id LEFT JOIN members m ON m.id=a.member_id LEFT JOIN organizations o ON o.id=a.organization_id
     WHERE ${c.join(' AND ')} ORDER BY a.id DESC LIMIT ?`, a)
   send(res, { summary: [card('Allocations', rows.length), card('Active', rows.filter((x) => x.status === 'Active').length)],

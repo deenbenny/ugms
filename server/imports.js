@@ -2,7 +2,7 @@ import express, { Router } from 'express'
 import { unzipSync, zipSync, strToU8, strFromU8 } from 'fflate'
 import { db } from './db.js'
 import { INCHARGES, REFERENCE_REQUIRED, paymentTypes } from './lookups.js'
-import { bad, isDate, today, toPaise, tx } from './util.js'
+import { bad, isDate, today, toPaise } from './util.js'
 import { saveUpload, sniff } from './files.js'
 import { insertDonation } from './receipts.js'
 
@@ -39,7 +39,7 @@ const dmy = (s) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s); return m ?
 const ci = (list, v) => list.find((x) => x.toLowerCase() === v.toLowerCase())
 
 // Validates a CSV; returns { errors, receipts }. `images` is a Map(lowercase receipt no -> {name, buf}) or null.
-export function analyse(csv, type, images) {
+export async function analyse(csv, type, images) {
   const errors = []
   const err = (row, message) => { errors.push({ row, message }) }
   const rows = parseCsv(csv)
@@ -50,10 +50,14 @@ export function analyse(csv, type, images) {
     return { errors: [{ row: 1, message: `Header row must be exactly: ${want.join(',')}` }], receipts: [] }
   }
   if (rows.length - 1 > MAX_ROWS) return { errors: [{ row: 0, message: `Too many rows (maximum ${MAX_ROWS}).` }], receipts: [] }
-  const find = (num) => db.prepare('SELECT id FROM members WHERE donor_number=?').get(num) ? { source: 'Member', id: db.prepare('SELECT id FROM members WHERE donor_number=?').get(num).id }
-    : db.prepare('SELECT id FROM organizations WHERE donor_number=?').get(num) ? { source: 'Organization', id: db.prepare('SELECT id FROM organizations WHERE donor_number=?').get(num).id } : null
+  const find = async (num) => {
+    const m = await db.get('SELECT id FROM members WHERE donor_number=?', num)
+    if (m) return { source: 'Member', id: m.id }
+    const o = await db.get('SELECT id FROM organizations WHERE donor_number=?', num)
+    return o ? { source: 'Organization', id: o.id } : null
+  }
   const receipts = new Map()
-  rows.slice(1).forEach((cells, i) => {
+  for (const [i, cells] of rows.slice(1).entries()) await (async () => {
     const line = i + 2
     const v = Object.fromEntries(want.map((k, j) => [k, (cells[j] ?? '').trim()]))
     if (cells.length > want.length) return err(line, 'Too many columns on this row.')
@@ -62,9 +66,9 @@ export function analyse(csv, type, images) {
     const date = dmy(v.DonationDate)
     if (!isDate(date)) return err(line, 'DonationDate must be a real date in DD/MM/YYYY format.')
     if (date > today()) return err(line, 'DonationDate cannot be in the future.')
-    const donor = find(v.DonorNumber)
+    const donor = await find(v.DonorNumber)
     if (!donor) return err(line, `Donor number ${v.DonorNumber} was not found.`)
-    const sp = db.prepare('SELECT s.id FROM sub_programs s JOIN programs p ON p.id=s.program_id WHERE p.name=? AND s.name=? AND s.active=1 AND p.active=1 ORDER BY s.id DESC').get(v.Program, v.SubProgram)
+    const sp = await db.prepare('SELECT s.id FROM sub_programs s JOIN programs p ON p.id=s.program_id WHERE lower(p.name)=lower(?) AND lower(s.name)=lower(?) AND s.active=1 AND p.active=1 ORDER BY s.id DESC').get(v.Program, v.SubProgram)
     if (!sp) return err(line, `No active sub program "${v.SubProgram}" under program "${v.Program}".`)
     const amount = toPaise(v.Amount)
     if (amount === null) return err(line, "Donation amount must be a number greater than zero.")
@@ -94,9 +98,9 @@ export function analyse(csv, type, images) {
       ex.lines.push({ sub_program_id: sp.id, amount })
       return
     }
-    if (receipt && db.prepare('SELECT 1 FROM donations WHERE receipt_number=?').get(receipt)) return err(line, `Receipt number ${receipt} already exists.`)
+    if (receipt && await db.prepare('SELECT 1 FROM donations WHERE receipt_number=?').get(receipt)) return err(line, `Receipt number ${receipt} already exists.`)
     receipts.set(key, { header, receipt, donor, line, lines: [{ sub_program_id: sp.id, amount }] })
-  })
+  })()
   if (type === 'manual' && images) {
     for (const [key, rc] of receipts) if (!images.has(key)) err(rc.line, `No image named "${rc.receipt}" found in the Receipt folder.`)
   }
@@ -123,7 +127,7 @@ function readZip(buf) {
 }
 const typeOf = (req) => (req.query.type === 'digital' ? 'digital' : 'manual')
 
-r.get('/import/donations/sample', (req, res) => {
+r.get('/import/donations/sample', async (req, res) => {
   const type = typeOf(req)
   const csv = `${COLS[type].join(',')}\n${SAMPLE[type].join('\n')}\n`
   if (type === 'digital') {
@@ -136,36 +140,36 @@ r.get('/import/donations/sample', (req, res) => {
 })
 
 const body = express.raw({ type: '*/*', limit: MAX_BYTES })
-r.post('/import/donations/validate', body, (req, res) => {
+r.post('/import/donations/validate', body, async (req, res) => {
   if (!Buffer.isBuffer(req.body) || !req.body.length) return bad(res, 'Choose a CSV file.')
-  res.json({ ...summary(analyse(req.body.toString('utf8'), typeOf(req), null)), imagesChecked: false })
+  res.json({ ...summary(await analyse(req.body.toString('utf8'), typeOf(req), null)), imagesChecked: false })
 })
 
-r.post('/import/donations', body, (req, res) => {
+r.post('/import/donations', body, async (req, res) => {
   if (!Buffer.isBuffer(req.body) || !req.body.length) return bad(res, 'Choose a file to upload.')
   const type = typeOf(req)
   let csv, images = null
   try {
     if (type === 'manual') ({ csv, images } = readZip(req.body)); else csv = req.body.toString('utf8')
   } catch (e) { return bad(res, /^The /.test(e.message) ? e.message : 'The file is not a valid ZIP archive.') }
-  const a = analyse(csv, type, images)
+  const a = await analyse(csv, type, images)
   if (a.errors.length) return res.status(400).json({ error: 'The file has errors. Nothing was imported.', ...summary(a) })
   const saved = []
   try {
     // Save receipt images first (validated by content), then insert everything in one transaction.
     for (const rc of a.receipts) {
       let scan = ''
-      if (type === 'manual') { const img = images.get(rc.receipt.toLowerCase()); if (!sniff(img.buf)) throw Object.assign(new Error(`${img.name} is not a PDF, PNG or JPG file.`), { status: 400 }); scan = saveUpload(img.buf, img.name, req.user.email); saved.push(scan) }
+      if (type === 'manual') { const img = images.get(rc.receipt.toLowerCase()); if (!sniff(img.buf)) throw Object.assign(new Error(`${img.name} is not a PDF, PNG or JPG file.`), { status: 400 }); scan = await saveUpload(img.buf, img.name, req.user.email); saved.push(scan) }
       rc.scan = scan
     }
-    const created = tx(db, () => a.receipts.map((rc) => {
+    const created = await db.tx(async (t) => { const out = []; for (const rc of a.receipts) {
         const h = rc.header
         const [source, donorId] = h.donor.split(':')
-        return insertDonation({ source, donor_id: Number(donorId), donation_date: h.date, incharge: h.incharge, payment_type: h.pay, reference_no: h.ref, cheque_date: h.chequeDate, collection_box: 0, collection_box_no: '', scan_file: rc.scan, notes: 'Imported', receipt: rc.receipt, lines: rc.lines, total: rc.lines.reduce((s, l) => s + l.amount, 0) }, req.user.email).receipt
-    }))
+        out.push((await insertDonation(t, { source, donor_id: Number(donorId), donation_date: h.date, incharge: h.incharge, payment_type: h.pay, reference_no: h.ref, cheque_date: h.chequeDate, collection_box: 0, collection_box_no: '', scan_file: rc.scan, notes: 'Imported', receipt: rc.receipt, lines: rc.lines, total: rc.lines.reduce((s, l) => s + l.amount, 0) }, req.user.email)).receipt)
+    } return out })
     res.status(201).json({ created: created.length, receipts: created })
   } catch (e) {
-    for (const f of saved) { try { db.prepare('DELETE FROM uploads WHERE file=?').run(f) } catch { /* ignore */ } }
+    for (const f of saved) { try { await db.prepare('DELETE FROM uploads WHERE file=?').run(f) } catch { /* ignore */ } }
     bad(res, e.status ? e.message : 'Import failed. Nothing was imported.', e.status || 500)
   }
 })

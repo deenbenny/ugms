@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { db } from './db.js'
 import { INCHARGES } from './lookups.js'
-import { str, bad, paging, like, idParam, isDate, today, tx } from './util.js'
+import { str, bad, paging, like, idParam, isDate, today } from './util.js'
 
 const r = Router()
 const BOX_RE = /^\d{4}$/
@@ -9,19 +9,19 @@ const RETURN_REASONS = ['Damaged', 'Donor not interested', 'Moved out', 'Others'
 const MAX_RANGE = 500
 
 /* ---------- Boxes ---------- */
-r.get('/boxes', (req, res) => {
+r.get('/boxes', async (req, res) => {
   const { size, offset } = paging(req.query)
   const conds = [], args = []
   const w = like({ number: 'box_number', incharge: 'incharge' }, req.query); if (w) { conds.push(w.sql); args.push(w.arg) }
   if (['Available', 'Allocated', 'Damaged'].includes(req.query.status)) { conds.push('status=?'); args.push(req.query.status) }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
-  const total = db.prepare(`SELECT COUNT(*) c FROM collection_boxes ${where}`).get(...args).c
-  res.json({ total, rows: db.prepare(`SELECT * FROM collection_boxes ${where} ORDER BY box_number LIMIT ? OFFSET ?`).all(...args, size, offset) })
+  const total = (await db.prepare(`SELECT COUNT(*) c FROM collection_boxes ${where}`).get(...args)).c
+  res.json({ total, rows: await db.prepare(`SELECT * FROM collection_boxes ${where} ORDER BY box_number LIMIT ? OFFSET ?`).all(...args, size, offset) })
 })
-r.get('/boxes/options', (req, res) => { // boxes of an incharge that can be allocated now
-  res.json(db.prepare("SELECT id, box_number FROM collection_boxes WHERE status='Available' AND incharge=? ORDER BY box_number LIMIT 500").all(str(req.query.incharge)))
+r.get('/boxes/options', async (req, res) => { // boxes of an incharge that can be allocated now
+  res.json(await db.prepare("SELECT id, box_number FROM collection_boxes WHERE status='Available' AND incharge=? ORDER BY box_number LIMIT 500").all(str(req.query.incharge)))
 })
-r.post('/boxes', (req, res) => {
+r.post('/boxes', async (req, res) => {
   const b = req.body || {}, incharge = str(b.incharge), description = str(b.description)
   if (!INCHARGES.includes(incharge)) return bad(res, 'Select a box incharge.')
   if (!BOX_RE.test(str(b.start)) || !BOX_RE.test(str(b.end))) return bad(res, 'Start and end numbers must be 4 digits.')
@@ -30,9 +30,9 @@ r.post('/boxes', (req, res) => {
   if (z - a + 1 > MAX_RANGE) return bad(res, `You can add at most ${MAX_RANGE} boxes at a time.`)
   if (description.length > 200) return bad(res, 'Description is too long (max 200 characters).')
   const nums = Array.from({ length: z - a + 1 }, (_, i) => String(a + i).padStart(4, '0'))
-  const clash = db.prepare(`SELECT box_number FROM collection_boxes WHERE box_number IN (${nums.map(() => '?').join(',')}) ORDER BY box_number LIMIT 5`).all(...nums)
+  const clash = await db.prepare(`SELECT box_number FROM collection_boxes WHERE box_number IN (${nums.map(() => '?').join(',')}) ORDER BY box_number LIMIT 5`).all(...nums)
   if (clash.length) return bad(res, `Box number${clash.length > 1 ? 's' : ''} already exist: ${clash.map((c) => c.box_number).join(', ')}.`, 409)
-  tx(db, () => { const ins = db.prepare('INSERT INTO collection_boxes (box_number,incharge,description,created_by) VALUES (?,?,?,?)'); nums.forEach((n) => ins.run(n, incharge, description, req.user.email)) })
+  await db.tx(async (t) => { const ins = t.prepare('INSERT INTO collection_boxes (box_number,incharge,description,created_by) VALUES (?,?,?,?)'); for (const n of nums) await ins.run(n, incharge, description, req.user.email) })
   res.status(201).json({ created: nums.length })
 })
 
@@ -40,35 +40,35 @@ r.post('/boxes', (req, res) => {
 const AL_SELECT = `SELECT a.*, b.box_number, COALESCE(m.name, o.name) AS donor_name, COALESCE(m.donor_number, o.donor_number) AS donor_number,
   CASE WHEN a.member_id IS NOT NULL THEN 'Member' ELSE 'Organization' END AS source
   FROM box_allocations a JOIN collection_boxes b ON b.id=a.box_id LEFT JOIN members m ON m.id=a.member_id LEFT JOIN organizations o ON o.id=a.organization_id`
-r.get('/allocations', (req, res) => {
+r.get('/allocations', async (req, res) => {
   const { size, offset } = paging(req.query)
   const conds = [], args = []
   const w = like({ donor: 'COALESCE(m.name, o.name)', box: 'b.box_number', incharge: 'a.incharge' }, req.query); if (w) { conds.push(w.sql); args.push(w.arg) }
   if (['Active', 'Returned'].includes(req.query.status)) { conds.push('a.status=?'); args.push(req.query.status) }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
-  const total = db.prepare(`SELECT COUNT(*) c FROM box_allocations a JOIN collection_boxes b ON b.id=a.box_id LEFT JOIN members m ON m.id=a.member_id LEFT JOIN organizations o ON o.id=a.organization_id ${where}`).get(...args).c
-  res.json({ total, rows: db.prepare(`${AL_SELECT} ${where} ORDER BY a.id DESC LIMIT ? OFFSET ?`).all(...args, size, offset) })
+  const total = (await db.prepare(`SELECT COUNT(*) c FROM box_allocations a JOIN collection_boxes b ON b.id=a.box_id LEFT JOIN members m ON m.id=a.member_id LEFT JOIN organizations o ON o.id=a.organization_id ${where}`).get(...args)).c
+  res.json({ total, rows: await db.prepare(`${AL_SELECT} ${where} ORDER BY a.id DESC LIMIT ? OFFSET ?`).all(...args, size, offset) })
 })
-r.post('/allocations', (req, res) => {
+r.post('/allocations', async (req, res) => {
   const b = req.body || {}, incharge = str(b.incharge)
   if (!INCHARGES.includes(incharge)) return bad(res, 'Select a box incharge.')
   const source = b.source === 'Organization' ? 'Organization' : 'Member'
-  if (!db.prepare(`SELECT 1 FROM ${source === 'Member' ? 'members' : 'organizations'} WHERE id=?`).get(Number(b.donor_id))) return bad(res, 'Select a donor.')
+  if (!await db.prepare(`SELECT 1 FROM ${source === 'Member' ? 'members' : 'organizations'} WHERE id=?`).get(Number(b.donor_id))) return bad(res, 'Select a donor.')
   if (!isDate(b.opening_date) || b.opening_date < today()) return bad(res, 'Opening date must be today or later.')
   try {
-    const out = tx(db, () => {
+    const out = await db.tx(async (t) => {
       let boxId
       if (b.box_mode === 'new') {
         const n = str(b.box_number)
         if (!BOX_RE.test(n)) throw Object.assign(new Error('Enter a 4-digit box number.'), { status: 400 })
-        boxId = Number(db.prepare("INSERT INTO collection_boxes (box_number,incharge,status,created_by) VALUES (?,?, 'Allocated', ?)").run(n, incharge, req.user.email).lastInsertRowid)
+        boxId = Number((await t.prepare("INSERT INTO collection_boxes (box_number,incharge,status,created_by) VALUES (?,?, 'Allocated', ?)").run(n, incharge, req.user.email)).lastInsertRowid)
       } else {
-        const box = db.prepare("SELECT id FROM collection_boxes WHERE id=? AND incharge=? AND status='Available'").get(Number(b.box_id), incharge)
+        const box = await t.prepare("SELECT id FROM collection_boxes WHERE id=? AND incharge=? AND status='Available' FOR UPDATE").get(Number(b.box_id), incharge)
         if (!box) throw Object.assign(new Error('Select an available box for this incharge.'), { status: 400 })
         boxId = box.id
-        db.prepare("UPDATE collection_boxes SET status='Allocated' WHERE id=?").run(boxId)
+        await t.prepare("UPDATE collection_boxes SET status='Allocated' WHERE id=?").run(boxId)
       }
-      const info = db.prepare('INSERT INTO box_allocations (box_id,member_id,organization_id,incharge,assigned_date,opening_date,created_by) VALUES (?,?,?,?,?,?,?)')
+      const info = await t.prepare('INSERT INTO box_allocations (box_id,member_id,organization_id,incharge,assigned_date,opening_date,created_by) VALUES (?,?,?,?,?,?,?)')
         .run(boxId, source === 'Member' ? Number(b.donor_id) : null, source === 'Organization' ? Number(b.donor_id) : null, incharge, today(), b.opening_date, req.user.email)
       return { id: Number(info.lastInsertRowid) }
     })
@@ -79,31 +79,31 @@ r.post('/allocations', (req, res) => {
     throw e
   }
 })
-const active = (req, res) => {
+const active = async (req, res) => {
   const n = idParam(req, res); if (n === null) return null
-  const a = db.prepare('SELECT * FROM box_allocations WHERE id=?').get(n)
+  const a = await db.prepare('SELECT * FROM box_allocations WHERE id=?').get(n)
   if (!a) { bad(res, 'Not found', 404); return null }
   if (a.status !== 'Active') { bad(res, 'This allocation has already been returned.', 409); return null }
   return a
 }
-r.patch('/allocations/:id/reschedule', (req, res) => {
-  const a = active(req, res); if (!a) return
+r.patch('/allocations/:id/reschedule', async (req, res) => {
+  const a = await active(req, res); if (!a) return
   const reason = str(req.body?.reason), date = str(req.body?.date)
   if (!reason || reason.length > 200) return bad(res, 'Enter a reason for the reschedule (max 200 characters).')
   if (!isDate(date) || date < today()) return bad(res, 'Reschedule date must be today or later.')
-  tx(db, () => {
-    db.prepare('INSERT INTO box_reschedules (allocation_id,old_date,new_date,reason,created_by) VALUES (?,?,?,?,?)').run(a.id, a.opening_date, date, reason, req.user.email)
-    db.prepare('UPDATE box_allocations SET opening_date=? WHERE id=?').run(date, a.id)
+  await db.tx(async (t) => {
+    await t.prepare('INSERT INTO box_reschedules (allocation_id,old_date,new_date,reason,created_by) VALUES (?,?,?,?,?)').run(a.id, a.opening_date, date, reason, req.user.email)
+    await t.prepare('UPDATE box_allocations SET opening_date=? WHERE id=?').run(date, a.id)
   })
   res.json({ ok: true })
 })
-r.patch('/allocations/:id/return', (req, res) => {
-  const a = active(req, res); if (!a) return
+r.patch('/allocations/:id/return', async (req, res) => {
+  const a = await active(req, res); if (!a) return
   const reason = str(req.body?.reason)
   if (!RETURN_REASONS.includes(reason)) return bad(res, 'Select a reason for the return.')
-  tx(db, () => {
-    db.prepare("UPDATE box_allocations SET status='Returned', return_reason=?, returned_date=? WHERE id=?").run(reason, today(), a.id)
-    db.prepare('UPDATE collection_boxes SET status=? WHERE id=?').run(reason === 'Damaged' ? 'Damaged' : 'Available', a.box_id) // damaged boxes cannot be re-allocated
+  await db.tx(async (t) => {
+    await t.prepare("UPDATE box_allocations SET status='Returned', return_reason=?, returned_date=? WHERE id=?").run(reason, today(), a.id)
+    await t.prepare('UPDATE collection_boxes SET status=? WHERE id=?').run(reason === 'Damaged' ? 'Damaged' : 'Available', a.box_id) // damaged boxes cannot be re-allocated
   })
   res.json({ ok: true })
 })

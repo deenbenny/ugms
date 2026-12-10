@@ -1,7 +1,9 @@
 {
   "name": "ugms",
   "private": true,
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "version": "0.1.0",
   "type": "module",
   "scripts": {
@@ -12,14 +14,17 @@
     "start": "node server/index.js",
     "dev:all": "concurrently -n api,web \"npm run server\" \"npm run dev\"",
     "user": "node server/users.js",
-    "seed:demo": "node server/seed-demo.js"
+    "seed:demo": "node server/seed-demo.js",
+    "migrate:sqlite": "node server/migrate-from-sqlite.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "express": "^4.22.3",
+    "express-async-errors": "^3.1.1",
     "fflate": "^0.8.4",
     "jsonwebtoken": "^9.0.3",
     "lucide-react": "^0.441.0",
+    "pg": "^8.23.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.26.0"

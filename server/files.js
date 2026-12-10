@@ -1,12 +1,5 @@
-import { DATA_DIR } from './config.js'
-import { writeFileSync, mkdirSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
-import { fileURLToPath } from 'node:url'
-import path from 'node:path'
 import { db } from './db.js'
-
-export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads')
-mkdirSync(UPLOAD_DIR, { recursive: true })
 
 export const MIME = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg' }
 // Decide the type from the file's own bytes, never from its name.
@@ -18,12 +11,13 @@ export function sniff(buf) {
 }
 export const FILE_RE = /^[a-f0-9]{32}\.(pdf|png|jpg)$/
 
-export function saveUpload(buf, originalName, user) {
+// Uploaded scans live in the database (uploads.data), not on disk. `t` is db or a transaction handle.
+export async function saveUpload(buf, originalName, user, t = db) {
   const ext = sniff(buf)
   if (!ext) throw Object.assign(new Error('Only PDF, PNG or JPG files are allowed.'), { status: 400 })
   const file = `${randomBytes(16).toString('hex')}.${ext}`
-  writeFileSync(path.join(UPLOAD_DIR, file), buf, { flag: 'wx', mode: 0o600 })
-  db.prepare('INSERT INTO uploads (file, original_name, created_by) VALUES (?,?,?)').run(file, String(originalName).replace(/[\\/]/g, '').slice(0, 100), user)
+  await t.run('INSERT INTO uploads (file, original_name, created_by, data) VALUES (?,?,?,?)', file, String(originalName).replace(/[\\/]/g, '').slice(0, 100), user, buf)
   return file
 }
-export const uploadExists = (file) => FILE_RE.test(file) && !!db.prepare('SELECT 1 FROM uploads WHERE file=?').get(file)
+export const uploadExists = async (file) => FILE_RE.test(file) && !!(await db.get('SELECT 1 FROM uploads WHERE file=?', file))
+export const readUpload = async (file) => (FILE_RE.test(file) ? (await db.get('SELECT data FROM uploads WHERE file=?', file))?.data : null)
