@@ -22,7 +22,7 @@ export default function Topbar({ dark, setDark, onMenu, onCollapse, collapsed })
       <div className="flex items-center gap-3 md:gap-5 text-slate-500">
         <button onClick={() => setDark(!dark)} aria-label="Toggle theme">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
         <button onClick={fullscreen} aria-label="Fullscreen" className="hidden md:block"><Maximize size={18} /></button>
-        <button title="Sign out" onClick={() => { logout(); navigate('/auth/login') }} className="w-9 h-9 rounded-full bg-brand text-white text-sm font-semibold flex items-center justify-center uppercase">{(user?.email || 'U').slice(0, 2)}</button>
+        <button title="Sign out" onClick={() => { logout(); navigate('/auth/login') }} className="h-9 px-3 rounded-full bg-brand text-white text-sm font-semibold flex items-center justify-center whitespace-nowrap max-w-[11rem] sm:max-w-none truncate">{user?.name || (user?.email || 'User').split('@')[0]}</button>
         <div className="relative hidden sm:block" ref={box}>
           <button onClick={() => setOpen(!open)} aria-label="Settings" aria-expanded={open} className="hover:text-brand"><Settings size={18} /></button>
           {open && (
