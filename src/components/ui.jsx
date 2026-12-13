@@ -65,13 +65,13 @@ export function Select({ value, onChange, options, placeholder, className = '', 
   )
 }
 
-export function PhoneField({ contact, noMobile, onContact, onNoMobile }) {
+export function PhoneField({ contact, noMobile, onContact, onNoMobile, noMobileContact = '' }) {
   return (
     <>
       <Field label="Contact:" required>
         <div className="flex gap-2">
           <input className={`${inputCls} !w-24 shrink-0`} value="+91" readOnly aria-label="Country code" />
-          <input className={`${inputCls} disabled:bg-slate-50`} inputMode="numeric" maxLength={10} placeholder="Enter Contact Number" value={contact} disabled={noMobile}
+          <input className={`${inputCls} disabled:bg-slate-50`} inputMode="numeric" maxLength={10} placeholder="Enter Contact Number" value={noMobile ? noMobileContact : contact} disabled={noMobile}
             onChange={(e) => onContact(e.target.value.replace(/\D/g, ''))} />
         </div>
       </Field>

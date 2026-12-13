@@ -5,13 +5,14 @@ import { str, bad, paging, like, idParam as id, isDate, today } from './util.js'
 
 const r = Router()
 const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/
+const NO_MOBILE_CONTACT = '9620591818' // contact stored for families and family members without a mobile number
 
 // Validates the fields shared by the three forms. Returns { data } or { error }.
 function parse(body, { needFamily, needType } = {}) {
   const name = str(body.name)
   const incharge = str(body.incharge)
   const no_mobile = body.no_mobile ? 1 : 0
-  const contact = no_mobile ? '' : str(body.contact)
+  const contact = no_mobile ? (needType ? '' : NO_MOBILE_CONTACT) : str(body.contact)
   const pan = str(body.pan).toUpperCase()
   if (!name || name.length > 120) return { error: 'Name is required (max 120 characters).' }
   if (!INCHARGES.includes(incharge)) return { error: 'Select an incharge.' }
