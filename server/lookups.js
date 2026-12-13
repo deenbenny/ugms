@@ -16,7 +16,7 @@ const SEEDS = {
   donor_type: [['Individual', ''], ['Church', ''], ['Trust', ''], ['Company', '']],
   relationship: [['Spouse', ''], ['Son', ''], ['Daughter', ''], ['Parent', ''], ['Sibling', '']],
   education: [['School', ''], ['Graduate', ''], ['Post Graduate', ''], ['Doctorate', '']],
-  magazine: [['Monthly Magazine', ''], ['Annual Report', '']],
+  magazine: [['Tamil', ''], ['English', '']],
   donor_nationality: [['Indian', '']],
   denomination: [['Baptist', ''], ['Methodist', ''], ['Pentecostal', ''], ['Others', '']],
   payment_type: [['Cash', 'Donation received in cash'], ['Cheque', 'Cheque'], ['DD', 'Demand draft'], ['UPI', 'UPI payment'], ['Online Transfer', 'RTGS, NEFT, IMPS']],
