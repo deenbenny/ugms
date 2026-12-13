@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { db } from './db.js'
-import { INCHARGES, FISCAL_YEARS, ACCOUNTS, REFERENCE_REQUIRED, GENDERS, regions, donorTypes, paymentTypes, recurringTypes, magazines } from './lookups.js'
+import { INCHARGES, FISCAL_YEARS, ACCOUNTS, REFERENCE_REQUIRED, GENDERS, TITLES, RELATIONSHIPS, NATIONALITIES, DENOMINATIONS, EDUCATIONS, contactTypes, regions, donorTypes, paymentTypes, recurringTypes, magazines } from './lookups.js'
 import { str, bad, paging, like, idParam as id, isDate, today } from './util.js'
 
 const r = Router()
@@ -9,7 +9,8 @@ const NO_MOBILE_CONTACT = '9620591818' // contact stored for families and family
 
 // Validates the fields shared by the three forms. Returns { data } or { error }.
 function parse(body, { needFamily, needType } = {}) {
-  const name = str(body.name)
+  const first_name = str(body.first_name), middle_name = str(body.middle_name), last_name = str(body.last_name)
+  const name = needFamily ? [first_name || str(body.name), middle_name, last_name].filter(Boolean).join(' ') : str(body.name)
   const incharge = str(body.incharge)
   const no_mobile = body.no_mobile ? 1 : 0
   const contact = no_mobile ? (needType ? '' : NO_MOBILE_CONTACT) : str(body.contact)
@@ -24,12 +25,33 @@ function parse(body, { needFamily, needType } = {}) {
     if (!regions().includes(data.region)) return { error: 'Select a region.' }
   }
   if (needFamily) {
-    const dob = str(body.dob), wedding = str(body.wedding_date), gender = str(body.gender), magazine = str(body.magazine)
+    const dob = str(body.dob), wedding = str(body.wedding_date), gender = str(body.gender)
+    const magList = (Array.isArray(body.magazine) ? body.magazine : str(body.magazine).split(',')).map((x) => str(x)).filter(Boolean)
+    const magazine = magList.join(',')
     if (dob && (!isDate(dob) || dob > today())) return { error: 'Enter a valid date of birth.' }
     if (wedding && (!isDate(wedding) || wedding > today())) return { error: 'Enter a valid wedding anniversary date.' }
     if (gender && !GENDERS.includes(gender)) return { error: 'Select a valid gender.' }
-    if (magazine && !magazines().includes(magazine)) return { error: 'Select a valid magazine.' }
-    Object.assign(data, { dob, wedding_date: wedding, gender, magazine })
+    if (magList.some((m) => !magazines().includes(m))) return { error: 'Select a valid magazine.' }
+    const pick = (k, list, label) => { const v = str(body[k]); if (v && !list.includes(v)) return { error: `Select a valid ${label}.` }; return { v } }
+    const extra = {}
+    for (const [k, list, label] of [['title', TITLES, 'title'], ['relationship', RELATIONSHIPS, 'relationship'], ['nationality', NATIONALITIES, 'nationality'], ['denomination', DENOMINATIONS, 'denomination'], ['education', EDUCATIONS, 'education']]) {
+      const r = pick(k, list, label); if (r.error) return r; extra[k] = r.v
+    }
+    const email = str(body.email), aadhar = str(body.aadhar), membership_date = str(body.membership_date)
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Enter a valid email address.' }
+    if (aadhar && !/^\d{12}$/.test(aadhar)) return { error: 'Enter a valid 12-digit Aadhar number.' }
+    if (membership_date && !isDate(membership_date)) return { error: 'Enter a valid membership date.' }
+    const extras = Array.isArray(body.additional_contacts) ? body.additional_contacts : []
+    const additional = []
+    for (const c of extras) {
+      const type = str(c?.type), number = str(c?.number)
+      if (!type && !number) continue
+      if (!contactTypes().includes(type)) return { error: 'Select a type for each additional contact.' }
+      if (!/^\d{10}$/.test(number)) return { error: 'Enter a 10-digit number for each additional contact.' }
+      additional.push({ type, number })
+    }
+    Object.assign(data, extra, { dob, wedding_date: wedding, gender, magazine, first_name: first_name || str(body.name), middle_name, last_name, email, aadhar, membership_date,
+      occupation: str(body.occupation), mission_interest: str(body.mission_interest), notes: str(body.notes), additional_contacts: JSON.stringify(additional) })
   }
   if (needType) {
     data.donor_type = str(body.donor_type)
@@ -38,7 +60,7 @@ function parse(body, { needFamily, needType } = {}) {
   return { data }
 }
 
-r.get('/lookups', async (req, res) => res.json({ regions: regions(), incharges: INCHARGES, donorTypes: donorTypes(), paymentTypes: paymentTypes(), fiscalYears: FISCAL_YEARS, accounts: ACCOUNTS, recurring: recurringTypes(), referenceRequired: REFERENCE_REQUIRED, genders: GENDERS, magazines: magazines() }))
+r.get('/lookups', async (req, res) => res.json({ regions: regions(), incharges: INCHARGES, donorTypes: donorTypes(), paymentTypes: paymentTypes(), fiscalYears: FISCAL_YEARS, accounts: ACCOUNTS, recurring: recurringTypes(), referenceRequired: REFERENCE_REQUIRED, genders: GENDERS, magazines: magazines(), titles: TITLES, relationships: RELATIONSHIPS, nationalities: NATIONALITIES, denominations: DENOMINATIONS, educations: EDUCATIONS, contactTypes: contactTypes() }))
 r.get('/users/options', async (req, res) => res.json((await db.prepare('SELECT email FROM users ORDER BY email').all()).map((u) => u.email)))
 
 /* ---------- Families ---------- */
@@ -90,8 +112,8 @@ r.post('/members', async (req, res) => {
   if (error) return bad(res, error)
   const fid = Number(req.body.family_id)
   if (!await db.prepare('SELECT 1 FROM families WHERE id=?').get(fid)) return bad(res, 'Select a family.')
-  const info = await db.prepare('INSERT INTO members (donor_number,family_id,name,contact,no_mobile,pan,incharge,communicate,dob,wedding_date,gender,magazine) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-    .run(`TMP${Date.now()}${Math.random()}`, fid, data.name, data.contact, data.no_mobile, data.pan, data.incharge, data.communicate, data.dob, data.wedding_date, data.gender, data.magazine)
+  const info = await db.prepare('INSERT INTO members (donor_number,family_id,name,contact,no_mobile,pan,incharge,communicate,dob,wedding_date,gender,magazine,title,first_name,middle_name,last_name,relationship,nationality,denomination,education,occupation,aadhar,mission_interest,notes,additional_contacts,email,membership_date) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run(`TMP${Date.now()}${Math.random()}`, fid, data.name, data.contact, data.no_mobile, data.pan, data.incharge, data.communicate, data.dob, data.wedding_date, data.gender, data.magazine, data.title, data.first_name, data.middle_name, data.last_name, data.relationship, data.nationality, data.denomination, data.education, data.occupation, data.aadhar, data.mission_interest, data.notes, data.additional_contacts, data.email, data.membership_date || today())
   await db.prepare('UPDATE members SET donor_number=? WHERE id=?').run(`UM${String(info.lastInsertRowid).padStart(5, '0')}`, info.lastInsertRowid)
   res.status(201).json({ id: Number(info.lastInsertRowid) })
 })
@@ -101,8 +123,8 @@ r.put('/members/:id', async (req, res) => {
   if (error) return bad(res, error)
   const fid = Number(req.body.family_id)
   if (!await db.prepare('SELECT 1 FROM families WHERE id=?').get(fid)) return bad(res, 'Select a family.')
-  const info = await db.prepare('UPDATE members SET family_id=?,name=?,contact=?,no_mobile=?,pan=?,incharge=?,communicate=?,dob=?,wedding_date=?,gender=?,magazine=? WHERE id=?')
-    .run(fid, data.name, data.contact, data.no_mobile, data.pan, data.incharge, data.communicate, data.dob, data.wedding_date, data.gender, data.magazine, n)
+  const info = await db.prepare('UPDATE members SET family_id=?,name=?,contact=?,no_mobile=?,pan=?,incharge=?,communicate=?,dob=?,wedding_date=?,gender=?,magazine=?,title=?,first_name=?,middle_name=?,last_name=?,relationship=?,nationality=?,denomination=?,education=?,occupation=?,aadhar=?,mission_interest=?,notes=?,additional_contacts=?,email=?,membership_date=COALESCE(?, membership_date) WHERE id=?')
+    .run(fid, data.name, data.contact, data.no_mobile, data.pan, data.incharge, data.communicate, data.dob, data.wedding_date, data.gender, data.magazine, data.title, data.first_name, data.middle_name, data.last_name, data.relationship, data.nationality, data.denomination, data.education, data.occupation, data.aadhar, data.mission_interest, data.notes, data.additional_contacts, data.email, data.membership_date || null, n)
   info.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Not found' })
 })
 r.patch('/members/:id/status', async (req, res) => {

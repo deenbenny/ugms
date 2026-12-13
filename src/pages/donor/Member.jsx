@@ -1,36 +1,95 @@
 import { useEffect, useRef, useState } from 'react'
-import { Pencil, Info, Ellipsis } from 'lucide-react'
+import { Pencil, Info, Ellipsis, Plus, Trash2 } from 'lucide-react'
 import { call } from '../../api'
 import { useList, useLookups } from '../../hooks'
 import { ListPage, RoundBtn, Modal, Field, inputCls, Select, PhoneField, CommunicateField, FormFooter, fmtDate } from '../../components/ui'
 
+const TODAY = () => new Date().toISOString().slice(0, 10)
+const parseContacts = (v) => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : [] } catch { return [] } }
+
+function MagazinePicker({ value, options, onChange }) {
+  const sel = value ? value.split(',').filter(Boolean) : []
+  const toggle = (m) => onChange((sel.includes(m) ? sel.filter((x) => x !== m) : [...sel, m]).join(','))
+  return (
+    <div className="flex flex-wrap gap-2 border border-slate-200 dark:border-slate-600 rounded px-3 py-2.5 min-h-[46px]">
+      {options.length === 0 && <span className="text-sm text-slate-400">No magazines available</span>}
+      {options.map((m) => (
+        <button type="button" key={m} onClick={() => toggle(m)} aria-pressed={sel.includes(m)}
+          className={`text-xs rounded px-2.5 py-1.5 border ${sel.includes(m) ? 'bg-brand text-white border-brand' : 'border-slate-300 dark:border-slate-600'}`}>{m}</button>
+      ))}
+    </div>
+  )
+}
+
 function MemberForm({ row, onClose, onSaved }) {
-  const { incharges, genders = [], magazines = [] } = useLookups()
+  const { incharges, genders = [], magazines = [], titles = [], relationships = [], nationalities = [], denominations = [], educations = [], contactTypes = [] } = useLookups()
   const [families, setFamilies] = useState([])
   useEffect(() => { call('/api/families/options').then(setFamilies).catch(() => {}) }, [])
-  const [f, setF] = useState({ family_id: row ? String(row.family_id) : '', name: row?.name || '', contact: row?.contact || '', no_mobile: !!row?.no_mobile, incharge: row?.incharge || '', pan: row?.pan || '', dob: row?.dob || '', wedding_date: row?.wedding_date || '', gender: row?.gender || '', magazine: row?.magazine || '', communicate: row ? !!row.communicate : true })
+  const [f, setF] = useState({
+    family_id: row ? String(row.family_id) : '', title: row?.title || '',
+    first_name: row ? (row.first_name || row.name || '') : '', middle_name: row?.middle_name || '', last_name: row?.last_name || '',
+    gender: row?.gender || '', dob: row?.dob || '', relationship: row?.relationship || '',
+    contact: row?.contact || '', no_mobile: !!row?.no_mobile, email: row?.email || '', magazine: row?.magazine || '',
+    nationality: row?.nationality || '', denomination: row?.denomination || '', education: row?.education || '', occupation: row?.occupation || '',
+    wedding_date: row?.wedding_date || '', membership_date: row?.membership_date || TODAY(),
+    pan: row?.pan || '', aadhar: row?.aadhar || '', mission_interest: row?.mission_interest || '', incharge: row?.incharge || '',
+    notes: row?.notes || '', communicate: row ? !!row.communicate : true, additional_contacts: parseContacts(row?.additional_contacts),
+  })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const set = (k) => (v) => setF((s) => ({ ...s, [k]: v }))
+  const setContact = (i, k, v) => setF((s) => ({ ...s, additional_contacts: s.additional_contacts.map((c, j) => (j === i ? { ...c, [k]: v } : c)) }))
   const submit = async (e) => {
     e.preventDefault(); setError(''); setSaving(true)
     try { await (row ? call(`/api/members/${row.id}`, 'PUT', f) : call('/api/members', 'POST', f)); onSaved() }
     catch (err) { setError(err.message); setSaving(false) }
   }
+  const txt = (k, placeholder, extra = {}) => <input className={inputCls} placeholder={placeholder} value={f[k]} onChange={(e) => set(k)(e.target.value)} {...extra} />
+  const date = (k) => <input type="date" max={TODAY()} className={inputCls} value={f[k]} onChange={(e) => set(k)(e.target.value)} />
+  const ro = (v) => <input className={`${inputCls} bg-slate-50 dark:bg-slate-700/40`} value={v || ''} readOnly />
   return (
-    <Modal title={row ? 'Edit Family Member' : 'Add Family Member'} onClose={onClose}>
+    <Modal wide title={row ? 'Edit Family Member' : 'Add Family Member'} onClose={onClose}>
       <form onSubmit={submit} noValidate>
-        <div className="p-4">
-          <Field label="Family Name:" required><Select value={f.family_id} onChange={set('family_id')} options={families.map((x) => ({ value: String(x.id), label: x.name }))} placeholder="Select Family" /></Field>
-          <Field label="Member Name:" required><input className={inputCls} placeholder="Enter Name" value={f.name} onChange={(e) => set('name')(e.target.value)} /></Field>
-          <PhoneField noMobileContact="9620591818" contact={f.contact} noMobile={f.no_mobile} onContact={set('contact')} onNoMobile={set('no_mobile')} />
-          <Field label="Incharge:" required><Select value={f.incharge} onChange={set('incharge')} options={incharges} placeholder="Select Incharge" /></Field>
-          <Field label="PAN Number:"><input className={inputCls} placeholder="Enter PAN Number" maxLength={10} value={f.pan} onChange={(e) => set('pan')(e.target.value.toUpperCase())} /></Field>
-          <Field label="Date Of Birth:"><input type="date" max={new Date().toISOString().slice(0, 10)} className={inputCls} value={f.dob} onChange={(e) => set('dob')(e.target.value)} /></Field>
-          <Field label="Wedding Anniversary:"><input type="date" max={new Date().toISOString().slice(0, 10)} className={inputCls} value={f.wedding_date} onChange={(e) => set('wedding_date')(e.target.value)} /></Field>
+        <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-x-6">
+          <Field label="Family Name:" required className="md:col-span-2"><Select value={f.family_id} onChange={set('family_id')} options={families.map((x) => ({ value: String(x.id), label: x.name }))} placeholder="Select Family" /></Field>
+          <Field label="Donor Title:"><Select value={f.title} onChange={set('title')} options={titles} placeholder="Select Title" /></Field>
+          <Field label="First Name:" required>{txt('first_name', 'Enter First Name')}</Field>
+          <Field label="Last Name:">{txt('last_name', 'Enter Last Name')}</Field>
+          <Field label="Middle Name:">{txt('middle_name', 'Enter Middle Name')}</Field>
           <Field label="Gender:"><Select value={f.gender} onChange={set('gender')} options={genders} placeholder="Select Gender" /></Field>
-          <Field label="Magazine:"><Select value={f.magazine} onChange={set('magazine')} options={magazines} placeholder="Select Magazine" /></Field>
-          <CommunicateField value={f.communicate} onChange={set('communicate')} />
+          <Field label="Date of Birth:">{date('dob')}</Field>
+          <Field label="Relationship:"><Select value={f.relationship} onChange={set('relationship')} options={relationships} placeholder="Select Relationship" /></Field>
+          <div><PhoneField noMobileContact="9620591818" contact={f.contact} noMobile={f.no_mobile} onContact={set('contact')} onNoMobile={set('no_mobile')} /></div>
+          <Field label="Email:">{txt('email', 'Enter Email Address', { type: 'email' })}</Field>
+          <Field label="Donor Magazine:"><MagazinePicker value={f.magazine} options={magazines} onChange={set('magazine')} /></Field>
+          <Field label="Donor Nationality:"><Select value={f.nationality} onChange={set('nationality')} options={nationalities} placeholder="Select Nationality" /></Field>
+          <Field label="Denomination:"><Select value={f.denomination} onChange={set('denomination')} options={denominations} placeholder="Select Denomination" /></Field>
+          <Field label="Education:"><Select value={f.education} onChange={set('education')} options={educations} placeholder="Select Education" /></Field>
+          <Field label="Occupation:">{txt('occupation', 'Enter Occupation')}</Field>
+          <Field label="Wedding Date:">{date('wedding_date')}</Field>
+          <Field label="Membership Date:"><input type="date" className={inputCls} value={f.membership_date} onChange={(e) => set('membership_date')(e.target.value)} /></Field>
+          <Field label="Membership Status:">{ro(row?.status || 'Active')}</Field>
+          <Field label="Donor Number:">{ro(row?.donor_number)}</Field>
+          <Field label="PAN Number:">{txt('pan', 'ENTER PAN NUMBER', { maxLength: 10, onChange: (e) => set('pan')(e.target.value.toUpperCase()) })}</Field>
+          <Field label="Aadhar Number:">{txt('aadhar', 'Enter Aadhar Number', { inputMode: 'numeric', maxLength: 12, onChange: (e) => set('aadhar')(e.target.value.replace(/\D/g, '')) })}</Field>
+          <Field label="Mission Interest:">{txt('mission_interest', 'Enter Mission Interest')}</Field>
+          <Field label="Incharge:" required><Select value={f.incharge} onChange={set('incharge')} options={incharges} placeholder="Select Incharge" /></Field>
+          <Field label="Notes:" className="md:col-span-2"><textarea className={inputCls} rows={3} placeholder="Enter Notes" value={f.notes} onChange={(e) => set('notes')(e.target.value)} /></Field>
+          <div className="mb-4"><CommunicateField value={f.communicate} onChange={set('communicate')} /></div>
+          <div className="mb-4">
+            <div className="flex items-center justify-between mb-3">
+              <p className="font-semibold text-sm">Additional Contacts :</p>
+              <button type="button" aria-label="Add contact" onClick={() => set('additional_contacts')([...f.additional_contacts, { type: '', number: '' }])} className="bg-brand text-white rounded p-2"><Plus size={16} /></button>
+            </div>
+            {f.additional_contacts.map((c, i) => (
+              <div key={i} className="flex gap-2 mb-2 items-center">
+                <Select className="w-44 shrink-0" value={c.type} onChange={(v) => setContact(i, 'type', v)} options={contactTypes} placeholder="Select Contact Type" />
+                <input className={`${inputCls} !w-20 shrink-0`} value="+91" readOnly aria-label="Country code" />
+                <input className={inputCls} inputMode="numeric" maxLength={10} placeholder="Enter Number" value={c.number} onChange={(e) => setContact(i, 'number', e.target.value.replace(/\D/g, ''))} />
+                <button type="button" aria-label="Remove contact" onClick={() => set('additional_contacts')(f.additional_contacts.filter((_, j) => j !== i))} className="text-red-500 p-1"><Trash2 size={16} /></button>
+              </div>
+            ))}
+          </div>
         </div>
         <FormFooter error={error} saving={saving} onClose={onClose} />
       </form>

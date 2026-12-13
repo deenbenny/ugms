@@ -49,3 +49,9 @@ export const paymentTypes = () => names('payment_type')
 export const recurringTypes = () => names('recurring_type')
 export const magazines = () => names('magazine')
 export const GENDERS = ['Male', 'Female', 'Other']
+export const TITLES = ['Mr.', 'Mrs.', 'Ms.', 'Miss', 'Dr.', 'Rev.', 'Pastor', 'Prof.', 'Er.']
+export const RELATIONSHIPS = ['Self', 'Spouse', 'Son', 'Daughter', 'Father', 'Mother', 'Brother', 'Sister', 'Other']
+export const NATIONALITIES = ['Indian', 'NRI', 'Foreign National']
+export const DENOMINATIONS = ['Pentecost', 'CSI', 'Catholic', 'Lutheran', 'Baptist', 'Brethren', 'Methodist', 'Other']
+export const EDUCATIONS = ['Below 10th', '10th', '12th', 'Diploma', 'Graduate', 'Post Graduate', 'Doctorate', 'Other']
+export const contactTypes = () => names('contact_type')
