@@ -1,7 +1,7 @@
 import { db } from './db.js'
 
 // Fixed lists (not editable in Master Data).
-export const INCHARGES = ['Incharge A', 'Incharge B', 'Incharge C', 'Incharge D']
+export const INCHARGES = ['T. Vijaya Sankar', 'Mrs. Subitha Sundarraj', 'S. Rivington Jebaraj', 'Priscilla Suganthy Roselin']
 export const REFERENCE_REQUIRED = ['Cheque', 'DD'] // payment types that need number, date and a scanned copy (matched by name)
 export const FISCAL_YEARS = ['2025-26', '2026-27', '2027-28']
 export const ACCOUNTS = [
