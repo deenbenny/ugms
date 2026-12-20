@@ -8,6 +8,7 @@ import jwt from 'jsonwebtoken'
 import { db } from './db.js'
 import { JWT_SECRET, PORT, HOST } from './config.js'
 import { requireAuth } from './auth.js'
+import { guard, roleOf } from './permissions.js'
 import donors from './donors.js'
 import programs from './programs.js'
 import receipts from './receipts.js'
@@ -47,16 +48,16 @@ app.post('/api/auth/login', async (req, res) => {
   }
   fails.delete(req.ip)
   const token = jwt.sign({ sub: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: remember ? '30d' : '8h' })
-  res.json({ token, user: { email: user.email, name: user.name } })
+  res.json({ token, user: { email: user.email, name: user.name, role: roleOf(user.email) } })
 })
 
 app.get('/api/auth/me', requireAuth, async (req, res) => {
   const u = await db.prepare('SELECT email, name, sex, created_at FROM users WHERE id = ?').get(req.user.sub)
   if (!u) return res.status(401).json({ error: 'Unauthorized' })
-  res.json({ user: u })
+  res.json({ user: { ...u, role: roleOf(u.email) } })
 })
 
-app.use('/api', requireAuth, donors, programs, receipts, tasks, imports, master, boxes, reports, dashboard)
+app.use('/api', requireAuth, guard, donors, programs, receipts, tasks, imports, master, boxes, reports, dashboard)
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }))
 // Serve the built app (npm run build) so the whole thing runs on one port, e.g. behind a tunnel.
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist')

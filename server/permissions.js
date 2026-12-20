@@ -1,0 +1,49 @@
+import { db } from './db.js'
+
+// Admins have full access (read, create, edit, approve, delete) on every table.
+// Everyone else is a moderator: can read everything and create records, can edit only records they created,
+// and can never approve or delete. Override the admin list with UGMS_ADMIN_EMAILS (comma separated).
+const ADMINS = (process.env.UGMS_ADMIN_EMAILS || 'ugmsvijay@gmail.com,ugmsfoundergs@gmail.com')
+  .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
+export const roleOf = (email) => (ADMINS.includes(String(email || '').trim().toLowerCase()) ? 'admin' : 'moderator')
+
+// Records a moderator may edit when they created them. Table names are fixed here, never taken from the request.
+const OWNED = [
+  [/^\/families\/(\d+)$/, 'families', 'created_by'],
+  [/^\/members\/(\d+)(\/status)?$/, 'members', 'created_by'],
+  [/^\/organizations\/(\d+)$/, 'organizations', 'created_by'],
+  [/^\/donations\/(\d+)$/, 'donations', 'created_by'],
+  [/^\/events\/(\d+)(\/status)?$/, 'events', 'created_by'],
+  [/^\/allocations\/(\d+)\/(reschedule|return)$/, 'box_allocations', 'created_by'],
+]
+// Handlers that already limit themselves to the signed-in user's own activities.
+const SELF_SCOPED = [/^\/activities\/\d+\/status$/, /^\/activities\/\d+\/reminders$/]
+// Shared configuration with no owner: admins only for any change, including creating.
+const ADMIN_ONLY = /^\/(master|programs|sub-programs)(\/|$)/
+
+const deny = (res, msg) => res.status(403).json({ error: msg })
+
+export const guard = async (req, res, next) => {
+  const role = roleOf(req.user?.email)
+  req.user.role = role
+  if (role === 'admin' || req.method === 'GET' || req.method === 'HEAD') return next()
+
+  const p = req.path
+  if (req.method === 'DELETE') return deny(res, 'Moderators cannot delete records.')
+  if (/\/approve$/.test(p)) return deny(res, 'Moderators cannot approve records.')
+  if (ADMIN_ONLY.test(p)) return deny(res, 'Only admins can change this.')
+  if (req.method === 'POST') return next() // creating is allowed; the new record is owned by the creator
+  if (SELF_SCOPED.some((re) => re.test(p))) return next()
+
+  if (req.method === 'PUT' || req.method === 'PATCH') {
+    for (const [re, table, col] of OWNED) {
+      const m = re.exec(p)
+      if (!m) continue
+      const row = await db.prepare(`SELECT ${col} AS owner FROM ${table} WHERE id=?`).get(Number(m[1]))
+      if (!row) return res.status(404).json({ error: 'Not found' })
+      if (String(row.owner || '').toLowerCase() !== req.user.email.toLowerCase()) return deny(res, 'You can only edit records you created.')
+      return next()
+    }
+  }
+  return deny(res, 'Not allowed.') // anything not listed above is refused for moderators
+}
