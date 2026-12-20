@@ -5,6 +5,13 @@ import { str, bad, paging, like, orderBy, idParam as id, isDate, today } from '.
 
 const r = Router()
 const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/
+// Next number in a series (UFM00109, UM00109): one more than the highest number already in use, not the row id, so gaps from
+// deleted rows are never reused or skipped past. table/col/prefix are fixed in this file. A lock keeps two saves at once apart.
+async function nextNumber(t, table, col, prefix) {
+  await t.prepare('SELECT pg_advisory_xact_lock(?)').get(table === 'families' ? 7101 : 7102)
+  const row = await t.prepare(`SELECT COALESCE(MAX(CAST(SUBSTRING(${col} FROM ${prefix.length + 1}) AS INTEGER)), 0) + 1 AS n FROM ${table} WHERE ${col} ~ ?`).get(`^${prefix}[0-9]+$`)
+  return prefix + String(row.n).padStart(5, '0')
+}
 const NO_MOBILE_CONTACT = '9620591818' // contact stored for families and family members without a mobile number
 
 // Validates the fields shared by the three forms. Returns { data } or { error }.
@@ -83,11 +90,11 @@ r.post('/families', async (req, res) => {
     const info = await t.prepare('INSERT INTO families (family_number,name,region,contact,no_mobile,incharge,communicate,created_by) VALUES (?,?,?,?,?,?,?,?)')
       .run(`TMP${Date.now()}${Math.random()}`, data.name, data.region, data.contact, data.no_mobile, data.incharge, data.communicate, req.user.email)
     const fid = Number(info.lastInsertRowid)
-    await t.prepare('UPDATE families SET family_number=? WHERE id=?').run(`UFM${String(fid).padStart(5, '0')}`, fid)
+    await t.prepare('UPDATE families SET family_number=? WHERE id=?').run(await nextNumber(t, 'families', 'family_number', 'UFM'), fid)
     const m = await t.prepare('INSERT INTO members (donor_number,family_id,name,first_name,contact,no_mobile,incharge,communicate,membership_date,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
       .run(`TMP${Date.now()}${Math.random()}`, fid, data.name, data.name, data.contact, data.no_mobile, data.incharge, data.communicate, today(), req.user.email)
     const mid = Number(m.lastInsertRowid)
-    await t.prepare('UPDATE members SET donor_number=? WHERE id=?').run(`UM${String(mid).padStart(5, '0')}`, mid)
+    await t.prepare('UPDATE members SET donor_number=? WHERE id=?').run(await nextNumber(t, 'members', 'donor_number', 'UM'), mid)
     return { id: fid, member_id: mid }
   })
   res.status(201).json(out)
@@ -124,7 +131,7 @@ r.post('/members', async (req, res) => {
   if (!await db.prepare('SELECT 1 FROM families WHERE id=?').get(fid)) return bad(res, 'Select a family.')
   const info = await db.prepare('INSERT INTO members (donor_number,family_id,name,contact,no_mobile,pan,incharge,communicate,dob,wedding_date,gender,magazine,title,first_name,middle_name,last_name,relationship,nationality,denomination,education,occupation,aadhar,mission_interest,notes,additional_contacts,email,membership_date,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     .run(`TMP${Date.now()}${Math.random()}`, fid, data.name, data.contact, data.no_mobile, data.pan, data.incharge, data.communicate, data.dob, data.wedding_date, data.gender, data.magazine, data.title, data.first_name, data.middle_name, data.last_name, data.relationship, data.nationality, data.denomination, data.education, data.occupation, data.aadhar, data.mission_interest, data.notes, data.additional_contacts, data.email, data.membership_date || today(), req.user.email)
-  await db.prepare('UPDATE members SET donor_number=? WHERE id=?').run(`UM${String(info.lastInsertRowid).padStart(5, '0')}`, info.lastInsertRowid)
+  await db.tx(async (t) => t.prepare('UPDATE members SET donor_number=? WHERE id=?').run(await nextNumber(t, 'members', 'donor_number', 'UM'), info.lastInsertRowid))
   res.status(201).json({ id: Number(info.lastInsertRowid) })
 })
 r.put('/members/:id', async (req, res) => {
