@@ -39,7 +39,7 @@ if (!(await has('programs'))) {
     for (let i = 1; i <= 30; i++) {
       const m = (i % 24) + 1, type = pick(pay, i), ref = ['Cheque', 'DD'].includes(type)
       const id = (await t.run(`INSERT INTO donations (receipt_number,donation_date,member_id,incharge,payment_type,reference_no,cheque_date,amount_paise,status,created_by,scan_file)
-        VALUES (?,?,?,?,?,?,?,?,?,?,'')`, `IRN${10100000 + i}`, ago(i * 2), m, pick(INCHARGES, i), type, ref ? `CH${1000 + i}` : '', ref ? '2026-01-15' : '', (i * 500 + 500) * 100, i <= 20 ? 'Approved' : 'Pending', me)).lastInsertRowid
+        VALUES (?,?,?,?,?,?,?,?,?,?,'')`, `IRN${String(i).padStart(8, '0')}`, ago(i * 2), m, pick(INCHARGES, i), type, ref ? `CH${1000 + i}` : '', ref ? '2026-01-15' : '', (i * 500 + 500) * 100, i <= 20 ? 'Approved' : 'Pending', me)).lastInsertRowid
       await t.run('INSERT INTO donation_lines (donation_id,sub_program_id,amount_paise) VALUES (?,?,?)', id, (i % 6) + 1 === 4 ? 5 : (i % 6) + 1, (i * 500 + 500) * 100)
     }
     const cash = await t.all("SELECT id, amount_paise FROM donations WHERE payment_type='Cash' AND status='Approved' ORDER BY id LIMIT 2")

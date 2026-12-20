@@ -76,7 +76,7 @@ export async function insertDonation(t, d, user, status = 'Pending') {
     const id = Number(info.lastInsertRowid)
     const ins = t.prepare('INSERT INTO donation_lines (donation_id,sub_program_id,amount_paise) VALUES (?,?,?)')
     for (const l of d.lines) await ins.run(id, l.sub_program_id, l.amount)
-    const receipt = d.receipt || `IRN${10100000 + id}`
+    const receipt = d.receipt || `IRN${String(id).padStart(8, '0')}`
     if (!d.receipt) await t.prepare('UPDATE donations SET receipt_number=? WHERE id=?').run(receipt, id)
     return { id, receipt }
   }
