@@ -21,11 +21,18 @@ const SELF_SCOPED = [/^\/activities\/\d+\/status$/, /^\/activities\/\d+\/reminde
 // Shared configuration with no owner: admins only for any change, including creating.
 const ADMIN_ONLY = /^\/(master|programs|sub-programs)(\/|$)/
 
+// Approving, rejecting, disabling or deleting a donation receipt is limited to these users only, other admins included.
+// Override with UGMS_DONATION_APPROVERS (comma separated).
+const DONATION_APPROVERS = (process.env.UGMS_DONATION_APPROVERS || 'ugmsfoundergs@gmail.com')
+  .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
+const DONATION_DECISION = (req) => (req.method === 'PATCH' && /^\/donations\/\d+\/(approve|reject|disable)$/.test(req.path)) || (req.method === 'DELETE' && /^\/donations\/\d+$/.test(req.path))
+
 const deny = (res, msg) => res.status(403).json({ error: msg })
 
 export const guard = async (req, res, next) => {
   const role = roleOf(req.user?.email)
   req.user.role = role
+  if (DONATION_DECISION(req) && !DONATION_APPROVERS.includes(String(req.user?.email || '').trim().toLowerCase())) return deny(res, 'Only the founder account can approve, reject, disable or delete donation receipts.')
   if (role === 'admin' || req.method === 'GET' || req.method === 'HEAD') return next()
 
   const p = req.path
