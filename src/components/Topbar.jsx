@@ -18,9 +18,10 @@ export default function Topbar({ dark, setDark, onMenu, onCollapse, collapsed })
   const user = getUser()
   const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
   return (
-    <header className="h-[70px] bg-white dark:bg-slate-800 border-b-4 border-brand dark:border-slate-700 flex items-center justify-between px-4 md:px-6">
+    <header className="h-[70px] bg-white dark:bg-slate-800 border-b-4 border-brand dark:border-slate-700 relative flex items-center justify-between px-4 md:px-6">
       <button onClick={onMenu} aria-label="Open menu" className="md:hidden text-slate-600 dark:text-slate-300"><Menu size={22} /></button>
       <button onClick={onCollapse} aria-label={collapsed ? 'Show sidebar' : 'Hide sidebar'} title={collapsed ? 'Show sidebar' : 'Hide sidebar'} className="hidden md:block text-slate-400 hover:text-brand"><PlayCircle size={20} className={`transition ${collapsed ? '' : 'rotate-180'}`} /></button>
+      <h1 className="hidden sm:block absolute inset-x-0 mx-auto w-fit max-w-[45%] truncate pointer-events-none text-base md:text-lg font-semibold text-brand dark:text-slate-100">United Gospel Missionary Society</h1>
       <div className="flex items-center gap-3 md:gap-5 text-slate-500">
         <button onClick={() => setDark(!dark)} aria-label="Toggle theme">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
         <button onClick={fullscreen} aria-label="Fullscreen" className="hidden md:block"><Maximize size={18} /></button>
