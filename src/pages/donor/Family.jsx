@@ -36,7 +36,7 @@ export default function Family() {
   const [editing, setEditing] = useState(null) // null | 'new' | row
   return (
     <>
-      <ListPage {...list} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize}
+      <ListPage {...list} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize} onSort={list.setSort}
         title="Family" desc="Family which helps you to add/ update/ maintain the family" addLabel="Add Family" onAdd={() => setEditing('new')}
         searchOptions={[['name', 'Name'], ['number', 'Family Number'], ['phone', 'Phone Number']]}
         columns={[

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { X, Search, ChevronDown, Plus, ListFilter, AlignRight } from 'lucide-react'
+import { X, Search, ChevronDown, Plus, ListFilter, AlignRight, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react'
 
 export function PageHeader({ title, desc, crumb }) {
   return (
@@ -124,7 +124,7 @@ function Pagination({ page, pages, onPage }) {
 }
 
 /** Shared list page: search bar, optional filter/column toggle, table, pagination. */
-export function ListPage({ title, desc, crumb = 'Donor', searchOptions, placeholder, toolbarExtra, rowClass, columnChooser, addLabel, columns, rows, total, loading, error, page, size, onPage, onSize, field, onField, q, onQ, actions, onAdd, onFilter, filterActive }) {
+export function ListPage({ title, desc, crumb = 'Donor', searchOptions, placeholder, toolbarExtra, rowClass, columnChooser, addLabel, columns, rows, total, loading, error, page, size, onPage, onSize, field, onField, q, onQ, sort, dir, onSort, actions, onAdd, onFilter, filterActive }) {
   const [colsOpen, setColsOpen] = useState(false)
   const [visible, setVisible] = useState(() => new Set(columns.filter((c) => c.default !== false).map((c) => c.key)))
   const menu = useRef(null)
@@ -181,7 +181,16 @@ export function ListPage({ title, desc, crumb = 'Donor', searchOptions, placehol
                 <thead className="bg-slate-50 dark:bg-slate-700/40">
                   <tr>
                     <th className={th}>S.No</th>
-                    {shown.map((c) => <th key={c.key} className={th}>{c.label}</th>)}
+                    {shown.map((c) => (
+                      <th key={c.key} className={th} aria-sort={onSort && sort === c.key ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                        {onSort ? (
+                          <button type="button" onClick={() => onSort(c.key)} title={`Sort by ${c.label}`} className="inline-flex items-center gap-1 uppercase font-semibold tracking-wide hover:text-brand">
+                            {c.label}
+                            {sort === c.key ? (dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />) : <ArrowUpDown size={12} className="opacity-40" />}
+                          </button>
+                        ) : c.label}
+                      </th>
+                    ))}
                     <th className={`${th} text-right`}>Action</th>
                   </tr>
                 </thead>

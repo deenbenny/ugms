@@ -126,7 +126,7 @@ export default function Donation() {
   const act = async (fn) => { setError(''); try { await fn(); list.reload() } catch (e) { setError(e.message) } }
   return (
     <>
-      <ListPage {...list} error={list.error || error} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize}
+      <ListPage {...list} error={list.error || error} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize} onSort={list.setSort}
         crumb="Receipt" title="Donation" desc="Donation list which helps you to add/ update/ maintain the donation" addLabel="Add Donation" onAdd={() => nav('/receipt/donation/add')}
         onFilter={() => setShowFilter(true)} filterActive={Object.keys(active).length > 0} placeholder={`Search by ${list.field === 'receipt' ? 'receipt number' : list.field}`}
         searchOptions={[['receipt', 'Receipt Number'], ['donor', 'Donor'], ['organization', 'Organization']]}

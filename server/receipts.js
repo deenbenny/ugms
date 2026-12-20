@@ -2,7 +2,7 @@ import express, { Router } from 'express'
 import path from 'node:path'
 import { db, NOW } from './db.js'
 import { INCHARGES, REFERENCE_REQUIRED, ACCOUNTS, paymentTypes } from './lookups.js'
-import { str, bad, paging, like, idParam, isDate, today, toPaise, asRupees } from './util.js'
+import { str, bad, paging, like, orderBy, idParam, isDate, today, toPaise, asRupees } from './util.js'
 import { saveUpload, uploadExists, readUpload, FILE_RE, MIME } from './files.js'
 
 const r = Router()
@@ -103,7 +103,8 @@ r.get('/donations', async (req, res) => {
   if (str(req.query.user)) { conds.push('d.created_by = ?'); args.push(str(req.query.user)) }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c ${DON_FROM} ${where}`).get(...args)).c
-  res.json({ total, rows: (await db.prepare(`SELECT ${DON_COLS} ${DON_FROM} ${where} ORDER BY d.donation_date DESC, d.id DESC LIMIT ? OFFSET ?`).all(...args, size, offset)).map(donOut) })
+  const sortBy = orderBy(req.query, { receipt_number: 'd.receipt_number', donation_date: 'd.donation_date', donor_name: 'lower(COALESCE(m.name, o.name))', sub_programs: 'sub_programs', collection_box: 'd.collection_box', payment_type: 'lower(d.payment_type)', cheque_date: 'd.cheque_date', created_by: 'lower(d.created_by)', amount: 'd.amount_paise', status: 'd.status', region: 'lower(COALESCE(f.region, o.region))', notes: 'lower(d.notes)' }, 'd.donation_date DESC, d.id DESC', 'd.id DESC')
+  res.json({ total, rows: (await db.prepare(`SELECT ${DON_COLS} ${DON_FROM} ${where} ORDER BY ${sortBy} LIMIT ? OFFSET ?`).all(...args, size, offset)).map(donOut) })
 })
 r.get('/donations/:id', async (req, res) => {
   const n = idParam(req, res); if (n === null) return

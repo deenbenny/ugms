@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { db } from './db.js'
 import { INCHARGES, FISCAL_YEARS, ACCOUNTS, REFERENCE_REQUIRED, GENDERS, TITLES, RELATIONSHIPS, NATIONALITIES, DENOMINATIONS, EDUCATIONS, contactTypes, regions, donorTypes, paymentTypes, recurringTypes, magazines } from './lookups.js'
-import { str, bad, paging, like, idParam as id, isDate, today } from './util.js'
+import { str, bad, paging, like, orderBy, idParam as id, isDate, today } from './util.js'
 
 const r = Router()
 const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/
@@ -71,7 +71,8 @@ r.get('/families', async (req, res) => {
   const where = w ? `WHERE ${w.sql}` : ''
   const args = w ? [w.arg] : []
   const total = (await db.prepare(`SELECT COUNT(*) c FROM families ${where}`).get(...args)).c
-  const rows = await db.prepare(`SELECT * FROM families ${where} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...args, size, offset)
+  const sortBy = orderBy(req.query, { family_number: 'family_number', name: 'lower(name)', region: 'lower(region)', nationality: 'lower(nationality)' }, 'id DESC', 'id DESC')
+  const rows = await db.prepare(`SELECT * FROM families ${where} ORDER BY ${sortBy} LIMIT ? OFFSET ?`).all(...args, size, offset)
   res.json({ rows, total })
 })
 r.post('/families', async (req, res) => {
@@ -112,7 +113,8 @@ r.get('/members', async (req, res) => {
   if (['Active', 'InActive'].includes(req.query.status)) { conds.push('m.status = ?'); args.push(req.query.status) }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c FROM members m LEFT JOIN families f ON f.id = m.family_id ${where}`).get(...args)).c
-  const rows = await db.prepare(`${MEMBER_SELECT} ${where} ORDER BY m.id DESC LIMIT ? OFFSET ?`).all(...args, size, offset)
+  const sortBy = orderBy(req.query, { donor_number: 'm.donor_number', name: 'lower(m.name)', contact: 'm.contact', email: 'lower(m.email)', incharge: 'lower(m.incharge)', membership_date: 'm.membership_date', dob: 'm.dob', pan: 'm.pan', donor_type: 'lower(m.donor_type)', status: 'm.status' }, 'm.id DESC', 'm.id DESC')
+  const rows = await db.prepare(`${MEMBER_SELECT} ${where} ORDER BY ${sortBy} LIMIT ? OFFSET ?`).all(...args, size, offset)
   res.json({ rows, total })
 })
 r.post('/members', async (req, res) => {

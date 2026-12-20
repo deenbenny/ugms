@@ -13,6 +13,11 @@ export const like = (cols, q) => {
   const col = cols[q.field] || Object.values(cols)[0]
   return text ? { sql: `${col} ILIKE ? ESCAPE '\\'`, arg: `%${text.replace(/[\\%_]/g, '\\$&')}%` } : null
 }
+// ORDER BY built from a whitelist of columns (never from user-supplied names); `dflt` applies when no known column is asked for.
+export const orderBy = (q, cols, dflt, tie) => {
+  const col = typeof q.sort === 'string' && Object.hasOwn(cols, q.sort) ? cols[q.sort] : null
+  return col ? `${col} ${q.dir === 'desc' ? 'DESC' : 'ASC'} NULLS LAST, ${tie}` : dflt
+}
 export const idParam = (req, res) => {
   const n = Number(req.params.id)
   if (!Number.isInteger(n) || n < 1) { bad(res, 'Bad id'); return null }
