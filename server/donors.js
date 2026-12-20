@@ -77,11 +77,19 @@ r.get('/families', async (req, res) => {
 r.post('/families', async (req, res) => {
   const { data, error } = parse(req.body || {})
   if (error) return bad(res, error)
-  const tmp = `TMP${Date.now()}${Math.random()}`
-  const info = await db.prepare('INSERT INTO families (family_number,name,region,contact,no_mobile,incharge,communicate,created_by) VALUES (?,?,?,?,?,?,?,?)')
-    .run(tmp, data.name, data.region, data.contact, data.no_mobile, data.incharge, data.communicate, req.user.email)
-  await db.prepare('UPDATE families SET family_number=? WHERE id=?').run(`UFM${String(info.lastInsertRowid).padStart(5, '0')}`, info.lastInsertRowid)
-  res.status(201).json({ id: Number(info.lastInsertRowid) })
+  // A new family also gets a matching member record (same name, contact and incharge), created in the same transaction.
+  const out = await db.tx(async (t) => {
+    const info = await t.prepare('INSERT INTO families (family_number,name,region,contact,no_mobile,incharge,communicate,created_by) VALUES (?,?,?,?,?,?,?,?)')
+      .run(`TMP${Date.now()}${Math.random()}`, data.name, data.region, data.contact, data.no_mobile, data.incharge, data.communicate, req.user.email)
+    const fid = Number(info.lastInsertRowid)
+    await t.prepare('UPDATE families SET family_number=? WHERE id=?').run(`UFM${String(fid).padStart(5, '0')}`, fid)
+    const m = await t.prepare('INSERT INTO members (donor_number,family_id,name,first_name,contact,no_mobile,incharge,communicate,membership_date,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .run(`TMP${Date.now()}${Math.random()}`, fid, data.name, data.name, data.contact, data.no_mobile, data.incharge, data.communicate, today(), req.user.email)
+    const mid = Number(m.lastInsertRowid)
+    await t.prepare('UPDATE members SET donor_number=? WHERE id=?').run(`UM${String(mid).padStart(5, '0')}`, mid)
+    return { id: fid, member_id: mid }
+  })
+  res.status(201).json(out)
 })
 r.put('/families/:id', async (req, res) => {
   const n = id(req, res); if (n === null) return
