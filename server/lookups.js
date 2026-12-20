@@ -5,8 +5,7 @@ export const INCHARGES = ['T. Vijaya Sankar', 'Mrs. Subitha Sundarraj', 'S. Rivi
 export const REFERENCE_REQUIRED = ['Cheque', 'DD'] // payment types that need number, date and a scanned copy (matched by name)
 export const FISCAL_YEARS = ['2025-26', '2026-27', '2027-28']
 export const ACCOUNTS = [
-  { name: 'Main Account - 000000001', bank: 'Sample Bank - Main Branch' },
-  { name: 'Projects Account - 000000002', bank: 'Sample Bank - City Branch' },
+  { name: 'Account - 926010041221466', bank: 'Axis Bank, Jayamahal Branch' },
 ]
 
 // Initial Master Data. Seeded once per kind; afterwards the database is the source of truth.
