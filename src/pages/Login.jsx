@@ -53,52 +53,11 @@ export default function Login() {
   )
 }
 
-/** Left panel: dusk sky, a village church with a cross, hills and a guiding star, with the mission verse. */
+/** Left panel: the UGMS banner picture (public/login-banner.jpg), cropped to fill the panel. */
 function Scene() {
-  const stars = [[40, 50, 1.6], [120, 90, 1.2], [210, 40, 1.4], [300, 110, 1], [380, 60, 1.6], [90, 160, 1], [450, 150, 1.2], [260, 170, 1], [160, 30, 1], [420, 20, 1.2], [20, 130, 1.2], [340, 20, 1]]
   return (
-    <div className="hidden md:block w-1/2 relative overflow-hidden text-white" aria-hidden="false">
-      <svg viewBox="0 0 500 700" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 w-full h-full" role="img" aria-label="A village church with a cross at dusk under a bright star">
-        <defs>
-          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1e1b4b" /><stop offset=".45" stopColor="#4338ca" /><stop offset=".75" stopColor="#c4789a" /><stop offset="1" stopColor="#fbbf77" /></linearGradient>
-          <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stopColor="#fff7d6" stopOpacity=".95" /><stop offset="1" stopColor="#fff7d6" stopOpacity="0" /></radialGradient>
-          <radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stopColor="#fde68a" stopOpacity=".9" /><stop offset="1" stopColor="#fde68a" stopOpacity="0" /></radialGradient>
-        </defs>
-        <rect width="500" height="700" fill="url(#sky)" />
-        {stars.map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} fill="#fff" opacity=".85" />)}
-        <circle cx="250" cy="120" r="70" fill="url(#glow)" />
-        <path d="M250 80 L255 115 L290 120 L255 125 L250 160 L245 125 L210 120 L245 115 Z" fill="#fffbe6" />
-        <circle cx="250" cy="470" r="230" fill="url(#sun)" />
-        {/* light rays */}
-        <g opacity=".12" fill="#fff"><path d="M250 120 L120 560 L180 560Z" /><path d="M250 120 L320 560 L380 560Z" /><path d="M250 120 L230 560 L270 560Z" /></g>
-        {/* far hills */}
-        <path d="M0 470 Q90 420 180 455 T360 440 T500 450 V700 H0Z" fill="#5b4b8a" opacity=".75" />
-        <path d="M0 520 Q120 470 240 510 T500 495 V700 H0Z" fill="#3b2f6b" />
-        {/* church */}
-        <g fill="#150f33">
-          <rect x="205" y="395" width="90" height="125" />
-          <path d="M195 395 L250 345 L305 395Z" />
-          <rect x="241" y="270" width="18" height="90" />
-          <path d="M238 275 L250 235 L262 275Z" />
-          <rect x="247" y="195" width="6" height="45" /><rect x="236" y="208" width="28" height="6" />
-          <rect x="150" y="440" width="60" height="80" /><path d="M145 440 L180 410 L215 440Z" />
-          <rect x="290" y="440" width="60" height="80" /><path d="M285 440 L320 410 L355 440Z" />
-        </g>
-        <g fill="#fde68a"><path d="M240 520 V470 a10 10 0 0 1 20 0 V520Z" /><rect x="168" y="460" width="10" height="22" rx="5" /><rect x="322" y="460" width="10" height="22" rx="5" /><circle cx="250" cy="415" r="9" /></g>
-        {/* foreground hill, path and trees */}
-        <path d="M0 560 Q150 520 250 540 T500 540 V700 H0Z" fill="#1f1747" />
-        <path d="M232 700 Q246 620 250 528 Q256 620 300 700Z" fill="#f3c98b" opacity=".55" />
-        <g fill="#0f0a2a"><path d="M40 560 L70 470 L100 560Z" /><path d="M55 560 L75 500 L95 560Z" /><path d="M410 565 L440 475 L470 565Z" /><path d="M425 565 L445 505 L465 565Z" /><path d="M-10 580 L20 500 L50 580Z" /></g>
-      </svg>
-      <div className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-[#150f33] via-[#150f33]/80 to-transparent" />
-      <div className="relative z-10 h-full flex flex-col items-center justify-end text-center px-12 pb-10">
-        <div className="max-w-md">
-          <p className="font-serif italic text-base leading-relaxed">“…everyone who believes in him may not perish but may have eternal life.”</p>
-          <p className="text-sm mt-2 text-amber-200 font-medium">John 3:16</p>
-        </div>
-        <h2 className="text-xl font-bold tracking-wide mt-4">United Gospel Missionary Society</h2>
-        <p className="text-sm text-indigo-100 mt-1">Support a Child · Strengthen a Mission · Share the Love of Christ</p>
-      </div>
+    <div className="hidden md:block w-1/2 relative overflow-hidden bg-pink-100">
+      <img src="/login-banner.jpg" alt="United Gospel Missionary Society" className="absolute inset-0 w-full h-full object-cover object-center" />
     </div>
   )
 }
