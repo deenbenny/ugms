@@ -46,7 +46,7 @@ for (const n of ['NRI', 'Foreign National']) {
 }
 await loadNames()
 // Lay leaders work under an incharge. They have no login; they only appear as a choice on the donation form.
-const LAY_LEADERS = [['T. Vijaya Sankar', 'Veerapatheeran'], ['S. Rivington Jebaraj', 'Ramesh Roy'], ['S. Rivington Jebaraj', 'Girija Retnaraj']]
+const LAY_LEADERS = [['T. Vijaya Sankar', 'Veerapatheeran'], ['T. Vijaya Sankar', 'Sheela Mohanraj'], ['S. Rivington Jebaraj', 'Ramesh Roy'], ['S. Rivington Jebaraj', 'Girija Retnaraj']]
 for (const [i, n] of LAY_LEADERS) {
   if (!(await db.get('SELECT 1 FROM lay_leaders WHERE incharge=? AND name=?', i, n))) await db.prepare('INSERT INTO lay_leaders (incharge, name) VALUES (?,?)').run(i, n)
 }
