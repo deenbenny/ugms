@@ -36,6 +36,7 @@ export default function Dashboard() {
         <>
           <Card title="Donation based on User - In This Financial Year">{d.by_incharge.length ? <Bars rows={d.by_incharge} /> : <Empty>No data available.</Empty>}</Card>
           <Card title="Donation based on Region - In This Financial Year">{d.by_region.length ? <Bars rows={d.by_region} /> : <Empty>No data available.</Empty>}</Card>
+          <Card title="Donation based on Program - In This Financial Year">{d.by_program?.length ? <Bars rows={d.by_program} /> : <Empty>No data available.</Empty>}</Card>
           <Card title="Donation based on Payment Type - In This Financial Year">
             <Table columns={['Payment Type', 'Collected (INR)', 'Deposited (INR)', 'Balance (INR)']}
               rows={[...d.by_payment.map((p) => [p.payment_type, inr(p.collected), inr(p.deposited), inr(p.balance)]),

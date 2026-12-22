@@ -27,6 +27,11 @@ r.get('/dashboard', async (req, res) => {
   const base = "d.status='Approved' AND d.donation_date BETWEEN ? AND ?" + (sc ? ' AND d.incharge=?' : '')
   const group = async (key) => rupees(await db.prepare(`SELECT ${key} AS name, COUNT(*) AS count, SUM(d.amount_paise) AS amount FROM donations d ${JOIN_D} WHERE ${base} GROUP BY ${key} ORDER BY amount DESC`).all(...A), ['amount'])
 
+  // Program wise: what each program received, from the program lines of the donations (a donation can be split over programs).
+  const byProgram = rupees(await db.prepare(`SELECT p.name AS name, COUNT(DISTINCT d.id) AS count, SUM(l.amount_paise) AS amount
+    FROM donations d JOIN donation_lines l ON l.donation_id=d.id JOIN sub_programs sp ON sp.id=l.sub_program_id JOIN programs p ON p.id=sp.program_id
+    WHERE ${base} GROUP BY p.name ORDER BY amount DESC`).all(...A), ['amount'])
+
   const pay = (await db.prepare(`SELECT d.payment_type, SUM(d.amount_paise) AS collected,
       SUM(CASE WHEN EXISTS (SELECT 1 FROM deposit_items i JOIN deposits dp ON dp.id=i.deposit_id WHERE i.donation_id=d.id AND dp.status='Approved') THEN d.amount_paise ELSE 0 END) AS deposited
     FROM donations d WHERE ${base} GROUP BY d.payment_type ORDER BY collected DESC`).all(...A)).map((x) => ({ ...x, balance: x.collected - x.deposited }))
@@ -57,7 +62,7 @@ r.get('/dashboard', async (req, res) => {
       available: await c("SELECT COUNT(*) c FROM collection_boxes WHERE incharge=? AND status='Available'", ic) }
   }))
   res.json({ fy, fiscal_years: [...new Set([...FISCAL_YEARS, currentFy(), ...(await db.prepare("SELECT DISTINCT substr(donation_date,1,7) ym FROM donations").all()).map((x) => { const [y, m] = x.ym.split('-').map(Number); const s = m >= 4 ? y : y - 1; return `${s}-${String((s + 1) % 100).padStart(2, '0')}` })])].sort().reverse(),
-    by_incharge: await group('d.incharge'), by_region: await group('COALESCE(f.region, o.region)'), by_payment: rupees(pay, ['collected', 'deposited', 'balance']), donors,
+    by_incharge: await group('d.incharge'), by_region: await group('COALESCE(f.region, o.region)'), by_program: byProgram, by_payment: rupees(pay, ['collected', 'deposited', 'balance']), donors,
     birthdays: await upcoming('dob'), anniversaries: await upcoming('wedding_date'), boxes_today: boxesToday, box_mgmt: mgmt, box_enabled: BOX_ENABLED })
 })
 
