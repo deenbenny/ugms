@@ -69,6 +69,9 @@ export const magazines = () => names('magazine')
 export const GENDERS = ['Male', 'Female', 'Other']
 export const TITLES = ['Mr.', 'Mrs.', 'Ms.', 'Miss', 'Dr.', 'Rev.', 'Pastor', 'Prof.', 'Er.']
 export const RELATIONSHIPS = ['Self', 'Spouse', 'Son', 'Daughter', 'Father', 'Mother', 'Brother', 'Sister', 'Other']
+export const countries = () => names('country')
+export const states = () => names('state')
+export const donorSources = () => names('donor_source')
 export const nationalities = () => names('donor_nationality')
 export const DENOMINATIONS = ['Pentecost', 'CSI', 'Catholic', 'Lutheran', 'Baptist', 'Brethren', 'Methodist', 'Other']
 export const EDUCATIONS = ['Below 10th', '10th', '12th', 'Diploma', 'Graduate', 'Post Graduate', 'Doctorate', 'Other']

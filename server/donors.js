@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { db } from './db.js'
-import { INCHARGES, FISCAL_YEARS, ACCOUNTS, REFERENCE_REQUIRED, GENDERS, TITLES, RELATIONSHIPS, DENOMINATIONS, EDUCATIONS, contactTypes, nationalities, donationIncharges, regions, donorTypes, paymentTypes, recurringTypes, magazines } from './lookups.js'
+import { INCHARGES, FISCAL_YEARS, ACCOUNTS, REFERENCE_REQUIRED, GENDERS, TITLES, RELATIONSHIPS, DENOMINATIONS, EDUCATIONS, contactTypes, nationalities, donationIncharges, countries, states, donorSources, regions, donorTypes, paymentTypes, recurringTypes, magazines } from './lookups.js'
+import { uploadExists } from './files.js'
 import { str, bad, paging, like, orderBy, idParam as id, isDate, today, scoped, scopeIncharge, inScope } from './util.js'
 
 const r = Router()
@@ -67,7 +68,7 @@ function parse(body, { needFamily, needType } = {}) {
   return { data }
 }
 
-r.get('/lookups', async (req, res) => res.json({ scope: req.scope, donationIncharges: await donationIncharges(req.scope), regions: regions(), incharges: INCHARGES, donorTypes: donorTypes(), paymentTypes: paymentTypes(), fiscalYears: FISCAL_YEARS, accounts: ACCOUNTS, recurring: recurringTypes(), referenceRequired: REFERENCE_REQUIRED, genders: GENDERS, magazines: magazines(), titles: TITLES, relationships: RELATIONSHIPS, nationalities: nationalities(), denominations: DENOMINATIONS, educations: EDUCATIONS, contactTypes: contactTypes() }))
+r.get('/lookups', async (req, res) => res.json({ countries: countries(), states: states(), donorSources: donorSources(), scope: req.scope, donationIncharges: await donationIncharges(req.scope), regions: regions(), incharges: INCHARGES, donorTypes: donorTypes(), paymentTypes: paymentTypes(), fiscalYears: FISCAL_YEARS, accounts: ACCOUNTS, recurring: recurringTypes(), referenceRequired: REFERENCE_REQUIRED, genders: GENDERS, magazines: magazines(), titles: TITLES, relationships: RELATIONSHIPS, nationalities: nationalities(), denominations: DENOMINATIONS, educations: EDUCATIONS, contactTypes: contactTypes() }))
 // Admins (the founder) see every user. Everyone else sees only themselves and the logins linked to their own incharge.
 r.get('/users/options', async (req, res) => {
   const rows = req.scope == null
@@ -92,14 +93,31 @@ r.get('/families', async (req, res) => {
   const rows = await db.prepare(`SELECT * FROM families ${where} ORDER BY ${sortBy} LIMIT ? OFFSET ?`).all(...args, size, offset)
   res.json({ rows, total })
 })
+// Extra family details: address, country/state, PIN, nationality, donor source, notes and the scanned form. `cur` is the saved row (edit), whose old values stay allowed.
+async function familyExtra(b, data, cur = {}) {
+  for (const k of ['address1', 'address2', 'address3', 'city']) { data[k] = str(b[k]); if (data[k].length > 200) return { error: 'Address and city can be at most 200 characters.' } }
+  data.pin_code = str(b.pin_code)
+  if (data.pin_code && !/^[0-9A-Za-z \-]{3,10}$/.test(data.pin_code)) return { error: 'Enter a valid PIN code.' }
+  for (const [k, list, label] of [['country', countries(), 'country'], ['state', states(), 'state'], ['nationality', nationalities(), 'nationality'], ['donor_source', donorSources(), 'donor source']]) {
+    data[k] = str(b[k])
+    if (data[k] && !list.includes(data[k]) && data[k] !== cur[k]) return { error: `Select a valid ${label}.` }
+  }
+  data.notes = str(b.notes)
+  if (data.notes.length > 1000) return { error: 'Notes can be at most 1000 characters.' }
+  data.scan_file = str(b.scan_file)
+  if (data.scan_file && data.scan_file !== cur.scan_file && !(await uploadExists(data.scan_file))) return { error: 'The uploaded file was not found. Upload it again.' }
+  return {}
+}
+const FAMILY_EXTRA = ['address1', 'address2', 'address3', 'city', 'country', 'state', 'pin_code', 'nationality', 'donor_source', 'notes', 'scan_file']
 r.post('/families', async (req, res) => {
   const { data, error } = parse(req.body || {})
   if (error) return bad(res, error)
+  const ex = await familyExtra(req.body || {}, data); if (ex.error) return bad(res, ex.error)
   if (!scopeIncharge(req, res, data)) return
   // A new family also gets a matching member record (same name, contact and incharge), created in the same transaction.
   const out = await db.tx(async (t) => {
-    const info = await t.prepare('INSERT INTO families (family_number,name,region,contact,no_mobile,incharge,communicate,created_by) VALUES (?,?,?,?,?,?,?,?)')
-      .run(`TMP${Date.now()}${Math.random()}`, data.name, data.region, data.contact, data.no_mobile, data.incharge, data.communicate, req.user.email)
+    const info = await t.prepare('INSERT INTO families (family_number,name,region,contact,no_mobile,incharge,communicate,created_by,' + FAMILY_EXTRA.join(',') + ') VALUES (?,?,?,?,?,?,?,?,' + FAMILY_EXTRA.map(() => '?').join(',') + ')')
+      .run(`TMP${Date.now()}${Math.random()}`, data.name, data.region, data.contact, data.no_mobile, data.incharge, data.communicate, req.user.email, ...FAMILY_EXTRA.map((k) => data[k]))
     const fid = Number(info.lastInsertRowid)
     await t.prepare('UPDATE families SET family_number=? WHERE id=?').run(await nextNumber(t, 'families', 'family_number', 'UFM'), fid)
     const m = await t.prepare('INSERT INTO members (donor_number,family_id,name,first_name,contact,no_mobile,incharge,communicate,membership_date,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
@@ -116,9 +134,22 @@ r.put('/families/:id', async (req, res) => {
   if (error) return bad(res, error)
   if (!await inScope(db, req, 'families', n)) return bad(res, 'Not found', 404)
   if (!scopeIncharge(req, res, data)) return
-  const info = await db.prepare('UPDATE families SET name=?,region=?,contact=?,no_mobile=?,incharge=?,communicate=? WHERE id=?')
-    .run(data.name, data.region, data.contact, data.no_mobile, data.incharge, data.communicate, n)
-  info.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Not found' })
+  const old = await db.prepare('SELECT * FROM families WHERE id=?').get(n) || {}
+  const ex = await familyExtra(req.body || {}, data, old); if (ex.error) return bad(res, ex.error)
+  const changes = await db.tx(async (t) => {
+    const info = await t.prepare('UPDATE families SET name=?,region=?,contact=?,no_mobile=?,incharge=?,communicate=?,' + FAMILY_EXTRA.map((k) => `${k}=?`).join(',') + ' WHERE id=?')
+      .run(data.name, data.region, data.contact, data.no_mobile, data.incharge, data.communicate, ...FAMILY_EXTRA.map((k) => data[k]), n)
+    if (!info.changes) return 0
+    // A change to the family flows to its members, but only where the member still had the family's old value: details a member
+    // has set for themselves (their own phone number, a different name) are left alone.
+    if (data.name !== old.name) await t.prepare('UPDATE members SET first_name=CASE WHEN first_name=? THEN ? ELSE first_name END, name=? WHERE family_id=? AND name=?').run(old.name, data.name, data.name, n, old.name)
+    if (data.contact !== old.contact || data.no_mobile !== old.no_mobile) await t.prepare('UPDATE members SET contact=?, no_mobile=? WHERE family_id=? AND contact=? AND no_mobile=?').run(data.contact, data.no_mobile, n, old.contact, old.no_mobile)
+    if (data.incharge !== old.incharge) await t.prepare('UPDATE members SET incharge=? WHERE family_id=? AND incharge=?').run(data.incharge, n, old.incharge)
+    if (data.communicate !== old.communicate) await t.prepare('UPDATE members SET communicate=? WHERE family_id=? AND communicate=?').run(data.communicate, n, old.communicate)
+    if (data.nationality !== old.nationality) await t.prepare("UPDATE members SET nationality=? WHERE family_id=? AND (nationality=? OR nationality='')").run(data.nationality, n, old.nationality)
+    return info.changes
+  })
+  changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Not found' })
 })
 
 /* ---------- Members ---------- */
