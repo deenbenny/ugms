@@ -63,9 +63,7 @@ export async function parseDonation(b) {
   if (collection_box && (!collection_box_no || collection_box_no.length > 30)) return { error: 'Enter the collection box allocation number.' }
   const notes = str(b.notes)
   if (notes.length > 500) return { error: 'Notes are too long (max 500 characters).' }
-  const receipt = str(b.receipt_number)
-  if (!b.auto_receipt && !/^[A-Za-z0-9\-/]{1,30}$/.test(receipt)) return { error: 'Enter a receipt number (letters, digits, - or /).' }
-  return { data: { source, donor_id: donor.id, donation_date: b.donation_date, incharge, lay_leader, payment_type, reference_no: needRef || reference_no ? reference_no : '', cheque_date: needRef ? cheque_date : '', scan_file, collection_box, collection_box_no: collection_box ? collection_box_no : '', notes, receipt: b.auto_receipt ? null : receipt, lines, total } }
+  return { data: { source, donor_id: donor.id, donation_date: b.donation_date, incharge, lay_leader, payment_type, reference_no: needRef || reference_no ? reference_no : '', cheque_date: needRef ? cheque_date : '', scan_file, collection_box, collection_box_no: collection_box ? collection_box_no : '', notes, receipt: null, lines, total } }
 }
 
 // Caller must run this inside db.tx(); t is the transaction handle.
