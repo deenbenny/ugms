@@ -3,7 +3,7 @@ import { db } from './db.js'
 // Admins have full access (read, create, edit, approve, delete) on every table.
 // Everyone else is a moderator: can read everything and create records, can edit only records they created,
 // and can never approve or delete. Override the admin list with UGMS_ADMIN_EMAILS (comma separated).
-const ADMINS = (process.env.UGMS_ADMIN_EMAILS || 'ugmsvijay@gmail.com,ugmsfoundergs@gmail.com')
+const ADMINS = (process.env.UGMS_ADMIN_EMAILS || 'ugmsfoundergs@gmail.com')
   .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
 export const roleOf = (email) => (ADMINS.includes(String(email || '').trim().toLowerCase()) ? 'admin' : 'moderator')
 
