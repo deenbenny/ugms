@@ -22,7 +22,7 @@ function MagazinePicker({ value, options, onChange }) {
 }
 
 function MemberForm({ row, onClose, onSaved }) {
-  const { scope, incharges, genders = [], magazines = [], titles = [], relationships = [], nationalities = [], denominations = [], educations = [], contactTypes = [] } = useLookups()
+  const { scope, incharges, donationIncharges = [], genders = [], magazines = [], titles = [], relationships = [], nationalities = [], denominations = [], educations = [], contactTypes = [] } = useLookups()
   const [families, setFamilies] = useState([])
   useEffect(() => { call('/api/families/options').then(setFamilies).catch(() => {}) }, [])
   const [f, setF] = useState({
@@ -32,7 +32,7 @@ function MemberForm({ row, onClose, onSaved }) {
     contact: row?.contact || '', no_mobile: !!row?.no_mobile, email: row?.email || '', magazine: row?.magazine || '',
     nationality: row?.nationality || '', denomination: row?.denomination || '', education: row?.education || '', occupation: row?.occupation || '',
     wedding_date: row?.wedding_date || '', membership_date: row?.membership_date || TODAY(),
-    pan: row?.pan || '', aadhar: row?.aadhar || '', mission_interest: row?.mission_interest || '', incharge: row?.incharge || '',
+    pan: row?.pan || '', aadhar: row?.aadhar || '', mission_interest: row?.mission_interest || '', incharge: row?.lay_leader ? `${row.incharge}_LL_${row.lay_leader}` : (row?.incharge || ''),
     notes: row?.notes || '', communicate: row ? !!row.communicate : true, additional_contacts: parseContacts(row?.additional_contacts),
   })
   const [error, setError] = useState('')
@@ -74,7 +74,7 @@ function MemberForm({ row, onClose, onSaved }) {
           <Field label="PAN Number:">{txt('pan', 'ENTER PAN NUMBER', { maxLength: 10, onChange: (e) => set('pan')(e.target.value.toUpperCase()) })}</Field>
           <Field label="Aadhar Number:">{txt('aadhar', 'Enter Aadhar Number', { inputMode: 'numeric', maxLength: 12, onChange: (e) => set('aadhar')(e.target.value.replace(/\D/g, '')) })}</Field>
           <Field label="Mission Interest:">{txt('mission_interest', 'Enter Mission Interest')}</Field>
-          <Field label="Incharge:" required>{scope != null ? <input className={inputCls} value={scope} disabled readOnly /> : <Select value={f.incharge} onChange={set('incharge')} options={incharges} placeholder="Select Incharge" />}</Field>
+          <Field label="Incharge:" required>{scope != null ? <input className={inputCls} value={scope} disabled readOnly /> : <Select value={f.incharge} onChange={set('incharge')} options={donationIncharges} placeholder="Select Incharge" />}</Field>
           <Field label="Notes:" className="md:col-span-2"><textarea className={inputCls} rows={3} placeholder="Enter Notes" value={f.notes} onChange={(e) => set('notes')(e.target.value)} /></Field>
           <div className="mb-4"><CommunicateField value={f.communicate} onChange={set('communicate')} /></div>
           <div className="mb-4">
@@ -179,7 +179,7 @@ export default function Member() {
           { key: 'name', label: 'Member Name' },
           { key: 'contact', label: 'Contact', render: (r) => (r.contact ? `+91-${r.contact}` : '') },
           { key: 'email', label: 'Email ID' },
-          { key: 'incharge', label: 'Incharge' },
+          { key: 'incharge', label: 'Incharge', render: (r) => (r.lay_leader ? `${r.incharge}_LL_${r.lay_leader}` : r.incharge) },
           { key: 'membership_date', label: 'Membership Date', render: (r) => fmtDate(r.membership_date) },
           { key: 'dob', label: 'Date Of Birth', default: false, render: (r) => fmtDate(r.dob) },
           { key: 'pan', label: 'PAN No', default: false },

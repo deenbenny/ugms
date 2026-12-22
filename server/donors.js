@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { db } from './db.js'
-import { INCHARGES, FISCAL_YEARS, ACCOUNTS, REFERENCE_REQUIRED, GENDERS, TITLES, RELATIONSHIPS, DENOMINATIONS, EDUCATIONS, contactTypes, nationalities, donationIncharges, countries, states, donorSources, regions, donorTypes, paymentTypes, recurringTypes, magazines } from './lookups.js'
+import { INCHARGES, FISCAL_YEARS, ACCOUNTS, REFERENCE_REQUIRED, GENDERS, TITLES, RELATIONSHIPS, DENOMINATIONS, EDUCATIONS, contactTypes, nationalities, donationIncharges, layLeaders, countries, states, donorSources, regions, donorTypes, paymentTypes, recurringTypes, magazines } from './lookups.js'
 import { uploadExists } from './files.js'
 import { str, bad, paging, like, orderBy, idParam as id, isDate, today, scoped, scopeIncharge, inScope } from './util.js'
 
@@ -15,11 +15,17 @@ async function nextNumber(t, table, col, prefix) {
 }
 const NO_MOBILE_CONTACT = '9620591818' // contact stored for families and family members without a mobile number
 
+// A lay leader must work under the record's incharge. Logins linked to an incharge cannot set one: new records get none, edits keep the saved one.
+async function llOk(req, res, data, table, rowId) { // table is always a fixed name from the caller
+  if (req.scope != null) data.lay_leader = rowId ? ((await db.prepare(`SELECT lay_leader FROM ${table} WHERE id=?`).get(rowId))?.lay_leader || '') : ''
+  if (data.lay_leader && !(await layLeaders(data.incharge)).includes(data.lay_leader)) { bad(res, 'Select a valid lay leader.'); return false }
+  return true
+}
 // Validates the fields shared by the three forms. Returns { data } or { error }.
 function parse(body, { needFamily, needType } = {}) {
   const first_name = str(body.first_name), middle_name = str(body.middle_name), last_name = str(body.last_name)
   const name = needFamily ? [first_name || str(body.name), middle_name, last_name].filter(Boolean).join(' ') : str(body.name)
-  const incharge = str(body.incharge)
+  const [incharge, lay_leader = ''] = str(body.incharge).split('_LL_') // "Incharge" or "Incharge_LL_LayLeader"
   const no_mobile = body.no_mobile ? 1 : 0
   const contact = no_mobile ? (needType ? '' : NO_MOBILE_CONTACT) : str(body.contact)
   const pan = str(body.pan).toUpperCase()
@@ -27,7 +33,7 @@ function parse(body, { needFamily, needType } = {}) {
   if (!INCHARGES.includes(incharge)) return { error: 'Select an incharge.' }
   if (!no_mobile && !/^\d{10}$/.test(contact)) return { error: 'Enter a 10-digit contact number.' }
   if (pan && !PAN.test(pan)) return { error: 'Enter a valid PAN number (e.g. ABCDE1234F).' }
-  const data = { name, incharge, no_mobile, contact, pan, communicate: body.communicate === false || body.communicate === 0 ? 0 : 1 }
+  const data = { name, incharge, lay_leader, no_mobile, contact, pan, communicate: body.communicate === false || body.communicate === 0 ? 0 : 1 }
   if (!needFamily) {
     data.region = str(body.region)
     if (!regions().includes(data.region)) return { error: 'Select a region.' }
@@ -114,14 +120,15 @@ r.post('/families', async (req, res) => {
   if (error) return bad(res, error)
   const ex = await familyExtra(req.body || {}, data); if (ex.error) return bad(res, ex.error)
   if (!scopeIncharge(req, res, data)) return
+  if (!await llOk(req, res, data, 'families', null)) return
   // A new family also gets a matching member record (same name, contact and incharge), created in the same transaction.
   const out = await db.tx(async (t) => {
-    const info = await t.prepare('INSERT INTO families (family_number,name,region,contact,no_mobile,incharge,communicate,created_by,' + FAMILY_EXTRA.join(',') + ') VALUES (?,?,?,?,?,?,?,?,' + FAMILY_EXTRA.map(() => '?').join(',') + ')')
-      .run(`TMP${Date.now()}${Math.random()}`, data.name, data.region, data.contact, data.no_mobile, data.incharge, data.communicate, req.user.email, ...FAMILY_EXTRA.map((k) => data[k]))
+    const info = await t.prepare('INSERT INTO families (family_number,name,region,contact,no_mobile,incharge,communicate,created_by,lay_leader,' + FAMILY_EXTRA.join(',') + ') VALUES (?,?,?,?,?,?,?,?,?,' + FAMILY_EXTRA.map(() => '?').join(',') + ')')
+      .run(`TMP${Date.now()}${Math.random()}`, data.name, data.region, data.contact, data.no_mobile, data.incharge, data.communicate, req.user.email, data.lay_leader, ...FAMILY_EXTRA.map((k) => data[k]))
     const fid = Number(info.lastInsertRowid)
     await t.prepare('UPDATE families SET family_number=? WHERE id=?').run(await nextNumber(t, 'families', 'family_number', 'UFM'), fid)
-    const m = await t.prepare('INSERT INTO members (donor_number,family_id,name,first_name,contact,no_mobile,incharge,communicate,membership_date,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
-      .run(`TMP${Date.now()}${Math.random()}`, fid, data.name, data.name, data.contact, data.no_mobile, data.incharge, data.communicate, today(), req.user.email)
+    const m = await t.prepare('INSERT INTO members (donor_number,family_id,name,first_name,contact,no_mobile,incharge,lay_leader,communicate,membership_date,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+      .run(`TMP${Date.now()}${Math.random()}`, fid, data.name, data.name, data.contact, data.no_mobile, data.incharge, data.lay_leader, data.communicate, today(), req.user.email)
     const mid = Number(m.lastInsertRowid)
     await t.prepare('UPDATE members SET donor_number=? WHERE id=?').run(await nextNumber(t, 'members', 'donor_number', 'UM'), mid)
     return { id: fid, member_id: mid }
@@ -134,17 +141,19 @@ r.put('/families/:id', async (req, res) => {
   if (error) return bad(res, error)
   if (!await inScope(db, req, 'families', n)) return bad(res, 'Not found', 404)
   if (!scopeIncharge(req, res, data)) return
+  if (!await llOk(req, res, data, 'families', n)) return
   const old = await db.prepare('SELECT * FROM families WHERE id=?').get(n) || {}
   const ex = await familyExtra(req.body || {}, data, old); if (ex.error) return bad(res, ex.error)
   const changes = await db.tx(async (t) => {
-    const info = await t.prepare('UPDATE families SET name=?,region=?,contact=?,no_mobile=?,incharge=?,communicate=?,' + FAMILY_EXTRA.map((k) => `${k}=?`).join(',') + ' WHERE id=?')
-      .run(data.name, data.region, data.contact, data.no_mobile, data.incharge, data.communicate, ...FAMILY_EXTRA.map((k) => data[k]), n)
+    const info = await t.prepare('UPDATE families SET name=?,region=?,contact=?,no_mobile=?,incharge=?,lay_leader=?,communicate=?,' + FAMILY_EXTRA.map((k) => `${k}=?`).join(',') + ' WHERE id=?')
+      .run(data.name, data.region, data.contact, data.no_mobile, data.incharge, data.lay_leader, data.communicate, ...FAMILY_EXTRA.map((k) => data[k]), n)
     if (!info.changes) return 0
     // A change to the family flows to its members, but only where the member still had the family's old value: details a member
     // has set for themselves (their own phone number, a different name) are left alone.
     if (data.name !== old.name) await t.prepare('UPDATE members SET first_name=CASE WHEN first_name=? THEN ? ELSE first_name END, name=? WHERE family_id=? AND name=?').run(old.name, data.name, data.name, n, old.name)
     if (data.contact !== old.contact || data.no_mobile !== old.no_mobile) await t.prepare('UPDATE members SET contact=?, no_mobile=? WHERE family_id=? AND contact=? AND no_mobile=?').run(data.contact, data.no_mobile, n, old.contact, old.no_mobile)
     if (data.incharge !== old.incharge) await t.prepare('UPDATE members SET incharge=? WHERE family_id=? AND incharge=?').run(data.incharge, n, old.incharge)
+    if (data.lay_leader !== old.lay_leader) await t.prepare('UPDATE members SET lay_leader=? WHERE family_id=? AND lay_leader=?').run(data.lay_leader, n, old.lay_leader)
     if (data.communicate !== old.communicate) await t.prepare('UPDATE members SET communicate=? WHERE family_id=? AND communicate=?').run(data.communicate, n, old.communicate)
     if (data.nationality !== old.nationality) await t.prepare("UPDATE members SET nationality=? WHERE family_id=? AND (nationality=? OR nationality='')").run(data.nationality, n, old.nationality)
     return info.changes
@@ -173,10 +182,11 @@ r.post('/members', async (req, res) => {
   const { data, error } = parse(req.body || {}, { needFamily: true })
   if (error) return bad(res, error)
   if (!scopeIncharge(req, res, data)) return
+  if (!await llOk(req, res, data, 'members', null)) return
   const fid = Number(req.body.family_id)
   if (!await db.prepare('SELECT 1 FROM families WHERE id=?').get(fid) || !await inScope(db, req, 'families', fid)) return bad(res, 'Select a family.')
-  const info = await db.prepare('INSERT INTO members (donor_number,family_id,name,contact,no_mobile,pan,incharge,communicate,dob,wedding_date,gender,magazine,title,first_name,middle_name,last_name,relationship,nationality,denomination,education,occupation,aadhar,mission_interest,notes,additional_contacts,email,membership_date,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .run(`TMP${Date.now()}${Math.random()}`, fid, data.name, data.contact, data.no_mobile, data.pan, data.incharge, data.communicate, data.dob, data.wedding_date, data.gender, data.magazine, data.title, data.first_name, data.middle_name, data.last_name, data.relationship, data.nationality, data.denomination, data.education, data.occupation, data.aadhar, data.mission_interest, data.notes, data.additional_contacts, data.email, data.membership_date || today(), req.user.email)
+  const info = await db.prepare('INSERT INTO members (donor_number,family_id,name,contact,no_mobile,pan,incharge,lay_leader,communicate,dob,wedding_date,gender,magazine,title,first_name,middle_name,last_name,relationship,nationality,denomination,education,occupation,aadhar,mission_interest,notes,additional_contacts,email,membership_date,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run(`TMP${Date.now()}${Math.random()}`, fid, data.name, data.contact, data.no_mobile, data.pan, data.incharge, data.lay_leader, data.communicate, data.dob, data.wedding_date, data.gender, data.magazine, data.title, data.first_name, data.middle_name, data.last_name, data.relationship, data.nationality, data.denomination, data.education, data.occupation, data.aadhar, data.mission_interest, data.notes, data.additional_contacts, data.email, data.membership_date || today(), req.user.email)
   await db.tx(async (t) => t.prepare('UPDATE members SET donor_number=? WHERE id=?').run(await nextNumber(t, 'members', 'donor_number', 'UM'), info.lastInsertRowid))
   res.status(201).json({ id: Number(info.lastInsertRowid) })
 })
@@ -186,10 +196,11 @@ r.put('/members/:id', async (req, res) => {
   if (error) return bad(res, error)
   if (!await inScope(db, req, 'members', n)) return bad(res, 'Not found', 404)
   if (!scopeIncharge(req, res, data)) return
+  if (!await llOk(req, res, data, 'members', n)) return
   const fid = Number(req.body.family_id)
   if (!await db.prepare('SELECT 1 FROM families WHERE id=?').get(fid) || !await inScope(db, req, 'families', fid)) return bad(res, 'Select a family.')
-  const info = await db.prepare('UPDATE members SET family_id=?,name=?,contact=?,no_mobile=?,pan=?,incharge=?,communicate=?,dob=?,wedding_date=?,gender=?,magazine=?,title=?,first_name=?,middle_name=?,last_name=?,relationship=?,nationality=?,denomination=?,education=?,occupation=?,aadhar=?,mission_interest=?,notes=?,additional_contacts=?,email=?,membership_date=COALESCE(?, membership_date) WHERE id=?')
-    .run(fid, data.name, data.contact, data.no_mobile, data.pan, data.incharge, data.communicate, data.dob, data.wedding_date, data.gender, data.magazine, data.title, data.first_name, data.middle_name, data.last_name, data.relationship, data.nationality, data.denomination, data.education, data.occupation, data.aadhar, data.mission_interest, data.notes, data.additional_contacts, data.email, data.membership_date || null, n)
+  const info = await db.prepare('UPDATE members SET family_id=?,name=?,contact=?,no_mobile=?,pan=?,incharge=?,lay_leader=?,communicate=?,dob=?,wedding_date=?,gender=?,magazine=?,title=?,first_name=?,middle_name=?,last_name=?,relationship=?,nationality=?,denomination=?,education=?,occupation=?,aadhar=?,mission_interest=?,notes=?,additional_contacts=?,email=?,membership_date=COALESCE(?, membership_date) WHERE id=?')
+    .run(fid, data.name, data.contact, data.no_mobile, data.pan, data.incharge, data.lay_leader, data.communicate, data.dob, data.wedding_date, data.gender, data.magazine, data.title, data.first_name, data.middle_name, data.last_name, data.relationship, data.nationality, data.denomination, data.education, data.occupation, data.aadhar, data.mission_interest, data.notes, data.additional_contacts, data.email, data.membership_date || null, n)
   info.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Not found' })
 })
 r.patch('/members/:id/status', async (req, res) => {
@@ -237,8 +248,9 @@ r.post('/organizations', async (req, res) => {
   const { data, error } = parse(req.body || {}, { needType: true })
   if (error) return bad(res, error)
   if (!scopeIncharge(req, res, data)) return
-  const info = await db.prepare('INSERT INTO organizations (donor_number,name,region,donor_type,contact,no_mobile,pan,incharge,created_by) VALUES (?,?,?,?,?,?,?,?,?)')
-    .run(`TMP${Date.now()}${Math.random()}`, data.name, data.region, data.donor_type, data.contact, data.no_mobile, data.pan, data.incharge, req.user.email)
+  if (!await llOk(req, res, data, 'organizations', null)) return
+  const info = await db.prepare('INSERT INTO organizations (donor_number,name,region,donor_type,contact,no_mobile,pan,incharge,lay_leader,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .run(`TMP${Date.now()}${Math.random()}`, data.name, data.region, data.donor_type, data.contact, data.no_mobile, data.pan, data.incharge, data.lay_leader, req.user.email)
   await db.prepare('UPDATE organizations SET donor_number=? WHERE id=?').run(`II${String(info.lastInsertRowid).padStart(5, '0')}`, info.lastInsertRowid)
   res.status(201).json({ id: Number(info.lastInsertRowid) })
 })
@@ -248,8 +260,9 @@ r.put('/organizations/:id', async (req, res) => {
   if (error) return bad(res, error)
   if (!await inScope(db, req, 'organizations', n)) return bad(res, 'Not found', 404)
   if (!scopeIncharge(req, res, data)) return
-  const info = await db.prepare('UPDATE organizations SET name=?,region=?,donor_type=?,contact=?,no_mobile=?,pan=?,incharge=? WHERE id=?')
-    .run(data.name, data.region, data.donor_type, data.contact, data.no_mobile, data.pan, data.incharge, n)
+  if (!await llOk(req, res, data, 'organizations', n)) return
+  const info = await db.prepare('UPDATE organizations SET name=?,region=?,donor_type=?,contact=?,no_mobile=?,pan=?,incharge=?,lay_leader=? WHERE id=?')
+    .run(data.name, data.region, data.donor_type, data.contact, data.no_mobile, data.pan, data.incharge, data.lay_leader, n)
   info.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Not found' })
 })
 

@@ -5,8 +5,8 @@ import { useList, useLookups } from '../../hooks'
 import { ListPage, RoundBtn, Modal, Field, inputCls, Select, PhoneField, FormFooter, fmtDate } from '../../components/ui'
 
 function OrgForm({ row, onClose, onSaved }) {
-  const { scope, regions, incharges, donorTypes } = useLookups()
-  const [f, setF] = useState({ name: row?.name || '', incharge: row?.incharge || '', region: row?.region || '', donor_type: row?.donor_type || '', contact: row?.contact || '', no_mobile: !!row?.no_mobile, pan: row?.pan || '' })
+  const { scope, regions, incharges, donationIncharges = [], donorTypes } = useLookups()
+  const [f, setF] = useState({ name: row?.name || '', incharge: row?.lay_leader ? `${row.incharge}_LL_${row.lay_leader}` : (row?.incharge || ''), region: row?.region || '', donor_type: row?.donor_type || '', contact: row?.contact || '', no_mobile: !!row?.no_mobile, pan: row?.pan || '' })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const set = (k) => (v) => setF((s) => ({ ...s, [k]: v }))
@@ -26,7 +26,7 @@ function OrgForm({ row, onClose, onSaved }) {
             <PhoneField contact={f.contact} noMobile={f.no_mobile} onContact={set('contact')} onNoMobile={set('no_mobile')} />
           </div>
           <div>
-            <Field label="Incharge:" required>{scope != null ? <input className={inputCls} value={scope} disabled readOnly /> : <Select value={f.incharge} onChange={set('incharge')} options={incharges} placeholder="Select Incharge" />}</Field>
+            <Field label="Incharge:" required>{scope != null ? <input className={inputCls} value={scope} disabled readOnly /> : <Select value={f.incharge} onChange={set('incharge')} options={donationIncharges} placeholder="Select Incharge" />}</Field>
             <Field label="Donor Type:" required><Select value={f.donor_type} onChange={set('donor_type')} options={donorTypes} placeholder="Select Donor Type" /></Field>
             <Field label="PAN Number:"><input className={inputCls} placeholder="Enter PAN Number" maxLength={10} value={f.pan} onChange={(e) => set('pan')(e.target.value.toUpperCase())} /></Field>
           </div>
@@ -63,7 +63,7 @@ export default function Organization() {
           { key: 'contact', label: 'Phone', render: (r) => (r.contact ? `+91-${r.contact}` : '') },
           { key: 'email', label: 'Email ID' },
           { key: 'website', label: 'Website' },
-          { key: 'incharge', label: 'Incharge' },
+          { key: 'incharge', label: 'Incharge', render: (r) => (r.lay_leader ? `${r.incharge}_LL_${r.lay_leader}` : r.incharge) },
           { key: 'membership_date', label: 'Membership Date', render: (r) => fmtDate(r.membership_date) },
           { key: 'address', label: 'Address', default: false },
           { key: 'pan', label: 'PAN No', default: false },

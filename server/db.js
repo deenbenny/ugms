@@ -207,6 +207,9 @@ CREATE TABLE IF NOT EXISTS donations (
   CHECK ((member_id IS NULL) != (organization_id IS NULL))
 );
 ALTER TABLE donations ADD COLUMN IF NOT EXISTS lay_leader TEXT NOT NULL DEFAULT '';
+ALTER TABLE families ADD COLUMN IF NOT EXISTS lay_leader TEXT NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN IF NOT EXISTS lay_leader TEXT NOT NULL DEFAULT '';
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS lay_leader TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS donations_date ON donations (donation_date);
 CREATE INDEX IF NOT EXISTS donations_member ON donations (member_id);
 CREATE INDEX IF NOT EXISTS donations_org ON donations (organization_id);
