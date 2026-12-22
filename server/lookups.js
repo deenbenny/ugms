@@ -16,7 +16,7 @@ const SEEDS = {
   relationship: [['Spouse', ''], ['Son', ''], ['Daughter', ''], ['Parent', ''], ['Sibling', '']],
   education: [['School', ''], ['Graduate', ''], ['Post Graduate', ''], ['Doctorate', '']],
   magazine: [['Tamil', ''], ['English', '']],
-  donor_nationality: [['Indian', '']],
+  donor_nationality: [['Indian', ''], ['NRI', ''], ['Foreign National', '']],
   denomination: [['Baptist', ''], ['Methodist', ''], ['Pentecostal', ''], ['Others', '']],
   payment_type: [['Cash', 'Donation received in cash'], ['Cheque', 'Cheque'], ['DD', 'Demand draft'], ['UPI', 'UPI payment'], ['Online Transfer', 'RTGS, NEFT, IMPS']],
   activity_status: [['Pending', ''], ['Completed', '']],
@@ -40,6 +40,10 @@ export async function loadNames() {
   for (const r of await db.all('SELECT kind, name FROM master_items WHERE active=1 ORDER BY id')) (next[r.kind] ||= []).push(r.name)
   cache = next
 }
+// Nationality used to be a fixed list and Master Data held only 'Indian': add the other two once, so existing records stay valid.
+for (const n of ['NRI', 'Foreign National']) {
+  if (!(await db.get('SELECT 1 FROM master_items WHERE kind=? AND lower(name)=lower(?)', 'donor_nationality', n))) await ins.run('donor_nationality', n, '')
+}
 await loadNames()
 export const names = (kind) => cache[kind] || []
 export const regions = () => names('region')
@@ -50,7 +54,7 @@ export const magazines = () => names('magazine')
 export const GENDERS = ['Male', 'Female', 'Other']
 export const TITLES = ['Mr.', 'Mrs.', 'Ms.', 'Miss', 'Dr.', 'Rev.', 'Pastor', 'Prof.', 'Er.']
 export const RELATIONSHIPS = ['Self', 'Spouse', 'Son', 'Daughter', 'Father', 'Mother', 'Brother', 'Sister', 'Other']
-export const NATIONALITIES = ['Indian', 'NRI', 'Foreign National']
+export const nationalities = () => names('donor_nationality')
 export const DENOMINATIONS = ['Pentecost', 'CSI', 'Catholic', 'Lutheran', 'Baptist', 'Brethren', 'Methodist', 'Other']
 export const EDUCATIONS = ['Below 10th', '10th', '12th', 'Diploma', 'Graduate', 'Post Graduate', 'Doctorate', 'Other']
 export const contactTypes = () => names('contact_type')

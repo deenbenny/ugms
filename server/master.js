@@ -8,9 +8,9 @@ const r = Router()
 export const GROUPS = {
   donor: { title: 'Donor', tabs: [
     ['donor_title', 'Donor Title', true], ['donor_source', 'Donor Source', true], ['donor_type', 'Donor Type', true, true], ['relationship', 'Relationship', true],
-    ['education', 'Education', true], ['magazine', 'Magazine', true, true], ['donor_nationality', 'Donor Nationality', false], ['denomination', 'Denomination', true]] },
+    ['education', 'Education', true], ['magazine', 'Magazine', true, true], ['donor_nationality', 'Donor Nationality', true, true], ['denomination', 'Denomination', true]] },
   receipt: { title: 'Receipt', tabs: [['payment_type', 'Payment Type', true, true]] },
-  task: { title: 'Task', tabs: [['activity_status', 'Activity Status', false], ['recurring_type', 'Recurring Type', false]] },
+  task: { title: 'Task', tabs: [['activity_status', 'Activity Status', true, true], ['recurring_type', 'Recurring Type', true, true]] },
   general: { title: 'Organization', tabs: [
     ['organization', 'Organization', false], ['designation', 'Designation', true], ['contact_type', 'Contact Type', true], ['membership_status', 'Membership Status', true, true],
     ['region', 'Region', true, true], ['country', 'Country', true], ['state', 'State', true]] },

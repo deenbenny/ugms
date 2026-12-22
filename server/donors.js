@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { db } from './db.js'
-import { INCHARGES, FISCAL_YEARS, ACCOUNTS, REFERENCE_REQUIRED, GENDERS, TITLES, RELATIONSHIPS, NATIONALITIES, DENOMINATIONS, EDUCATIONS, contactTypes, regions, donorTypes, paymentTypes, recurringTypes, magazines } from './lookups.js'
+import { INCHARGES, FISCAL_YEARS, ACCOUNTS, REFERENCE_REQUIRED, GENDERS, TITLES, RELATIONSHIPS, DENOMINATIONS, EDUCATIONS, contactTypes, nationalities, regions, donorTypes, paymentTypes, recurringTypes, magazines } from './lookups.js'
 import { str, bad, paging, like, orderBy, idParam as id, isDate, today, scoped, scopeIncharge, inScope } from './util.js'
 
 const r = Router()
@@ -41,7 +41,7 @@ function parse(body, { needFamily, needType } = {}) {
     if (magList.some((m) => !magazines().includes(m))) return { error: 'Select a valid magazine.' }
     const pick = (k, list, label) => { const v = str(body[k]); if (v && !list.includes(v)) return { error: `Select a valid ${label}.` }; return { v } }
     const extra = {}
-    for (const [k, list, label] of [['title', TITLES, 'title'], ['relationship', RELATIONSHIPS, 'relationship'], ['nationality', NATIONALITIES, 'nationality'], ['denomination', DENOMINATIONS, 'denomination'], ['education', EDUCATIONS, 'education']]) {
+    for (const [k, list, label] of [['title', TITLES, 'title'], ['relationship', RELATIONSHIPS, 'relationship'], ['nationality', nationalities(), 'nationality'], ['denomination', DENOMINATIONS, 'denomination'], ['education', EDUCATIONS, 'education']]) {
       const r = pick(k, list, label); if (r.error) return r; extra[k] = r.v
     }
     const email = str(body.email), aadhar = str(body.aadhar), membership_date = str(body.membership_date)
@@ -67,7 +67,7 @@ function parse(body, { needFamily, needType } = {}) {
   return { data }
 }
 
-r.get('/lookups', async (req, res) => res.json({ regions: regions(), incharges: INCHARGES, donorTypes: donorTypes(), paymentTypes: paymentTypes(), fiscalYears: FISCAL_YEARS, accounts: ACCOUNTS, recurring: recurringTypes(), referenceRequired: REFERENCE_REQUIRED, genders: GENDERS, magazines: magazines(), titles: TITLES, relationships: RELATIONSHIPS, nationalities: NATIONALITIES, denominations: DENOMINATIONS, educations: EDUCATIONS, contactTypes: contactTypes() }))
+r.get('/lookups', async (req, res) => res.json({ regions: regions(), incharges: INCHARGES, donorTypes: donorTypes(), paymentTypes: paymentTypes(), fiscalYears: FISCAL_YEARS, accounts: ACCOUNTS, recurring: recurringTypes(), referenceRequired: REFERENCE_REQUIRED, genders: GENDERS, magazines: magazines(), titles: TITLES, relationships: RELATIONSHIPS, nationalities: nationalities(), denominations: DENOMINATIONS, educations: EDUCATIONS, contactTypes: contactTypes() }))
 r.get('/users/options', async (req, res) => res.json((await db.prepare('SELECT email FROM users ORDER BY email').all()).map((u) => u.email)))
 
 /* ---------- Families ---------- */
