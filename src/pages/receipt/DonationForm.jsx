@@ -81,7 +81,12 @@ export default function DonationForm() {
 
         <div className="grid md:grid-cols-2 gap-x-6 border-t border-slate-200 dark:border-slate-700 pt-6">
           <Field label="Payment Type:" required><Select value={f.payment_type} onChange={set('payment_type')} options={paymentTypes || []} placeholder="Select Payment Type" /></Field>
-          {id ? <Field label="Receipt Number:"><input className={`${inputCls} disabled:bg-slate-50`} value={f.receipt_number} disabled readOnly /></Field> : <div />}
+          <div>
+            <Field label="Receipt Number:" required>
+              <input className={`${inputCls} disabled:bg-slate-50`} placeholder="Enter Receipt Number" value={f.auto_receipt ? '' : f.receipt_number} disabled={f.auto_receipt} onChange={(e) => set('receipt_number')(e.target.value)} />
+            </Field>
+            {!id && <label className="flex items-center gap-3 text-sm -mt-2 mb-4"><input type="checkbox" checked={f.auto_receipt} onChange={(e) => set('auto_receipt')(e.target.checked)} />Auto Generate Receipt Number</label>}
+          </div>
           <div className="mb-4">
             <p className="text-sm font-medium mb-2">Collection Box Allocation No:</p>
             <div className="flex gap-6 text-sm mb-3">
