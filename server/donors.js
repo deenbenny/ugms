@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { db } from './db.js'
-import { INCHARGES, FISCAL_YEARS, ACCOUNTS, REFERENCE_REQUIRED, GENDERS, TITLES, RELATIONSHIPS, DENOMINATIONS, EDUCATIONS, contactTypes, nationalities, regions, donorTypes, paymentTypes, recurringTypes, magazines } from './lookups.js'
+import { INCHARGES, FISCAL_YEARS, ACCOUNTS, REFERENCE_REQUIRED, GENDERS, TITLES, RELATIONSHIPS, DENOMINATIONS, EDUCATIONS, contactTypes, nationalities, donationIncharges, regions, donorTypes, paymentTypes, recurringTypes, magazines } from './lookups.js'
 import { str, bad, paging, like, orderBy, idParam as id, isDate, today, scoped, scopeIncharge, inScope } from './util.js'
 
 const r = Router()
@@ -67,7 +67,7 @@ function parse(body, { needFamily, needType } = {}) {
   return { data }
 }
 
-r.get('/lookups', async (req, res) => res.json({ regions: regions(), incharges: INCHARGES, donorTypes: donorTypes(), paymentTypes: paymentTypes(), fiscalYears: FISCAL_YEARS, accounts: ACCOUNTS, recurring: recurringTypes(), referenceRequired: REFERENCE_REQUIRED, genders: GENDERS, magazines: magazines(), titles: TITLES, relationships: RELATIONSHIPS, nationalities: nationalities(), denominations: DENOMINATIONS, educations: EDUCATIONS, contactTypes: contactTypes() }))
+r.get('/lookups', async (req, res) => res.json({ donationIncharges: await donationIncharges(req.scope), regions: regions(), incharges: INCHARGES, donorTypes: donorTypes(), paymentTypes: paymentTypes(), fiscalYears: FISCAL_YEARS, accounts: ACCOUNTS, recurring: recurringTypes(), referenceRequired: REFERENCE_REQUIRED, genders: GENDERS, magazines: magazines(), titles: TITLES, relationships: RELATIONSHIPS, nationalities: nationalities(), denominations: DENOMINATIONS, educations: EDUCATIONS, contactTypes: contactTypes() }))
 r.get('/users/options', async (req, res) => res.json((await db.prepare('SELECT email FROM users ORDER BY email').all()).map((u) => u.email)))
 
 /* ---------- Families ---------- */

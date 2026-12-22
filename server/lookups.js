@@ -45,6 +45,21 @@ for (const n of ['NRI', 'Foreign National']) {
   if (!(await db.get('SELECT 1 FROM master_items WHERE kind=? AND lower(name)=lower(?)', 'donor_nationality', n))) await ins.run('donor_nationality', n, '')
 }
 await loadNames()
+// Lay leaders work under an incharge. They have no login; they only appear as a choice on the donation form.
+const LAY_LEADERS = [['T. Vijaya Sankar', 'Veerapatheeran'], ['S. Rivington Jebaraj', 'Ramesh Roy'], ['S. Rivington Jebaraj', 'Girija Retnaraj']]
+for (const [i, n] of LAY_LEADERS) {
+  if (!(await db.get('SELECT 1 FROM lay_leaders WHERE incharge=? AND name=?', i, n))) await db.prepare('INSERT INTO lay_leaders (incharge, name) VALUES (?,?)').run(i, n)
+}
+export const layLeaders = async (incharge) => (await db.all('SELECT name FROM lay_leaders WHERE active=1 AND incharge=? ORDER BY id', incharge)).map((r) => r.name)
+// Choices for the donation form: "Incharge" and "Incharge_LL_LayLeader". scope: null = all incharges, '' = none, else that incharge only.
+export async function donationIncharges(scope) {
+  const out = []
+  for (const i of INCHARGES) {
+    if (scope != null && scope !== i) continue
+    out.push(i, ...(await layLeaders(i)).map((n) => `${i}_LL_${n}`))
+  }
+  return out
+}
 export const names = (kind) => cache[kind] || []
 export const regions = () => names('region')
 export const donorTypes = () => names('donor_type')

@@ -12,7 +12,7 @@ const emptyLine = () => ({ program_id: '', sub_program_id: '', amount: '' })
 export default function DonationForm() {
   const { id } = useParams()
   const nav = useNavigate()
-  const { incharges, paymentTypes, referenceRequired } = useLookups()
+  const { donationIncharges = [], paymentTypes, referenceRequired } = useLookups()
   const [programs, setPrograms] = useState([])
   const [subs, setSubs] = useState([])
   const [loading, setLoading] = useState(!!id)
@@ -29,7 +29,7 @@ export default function DonationForm() {
   useEffect(() => {
     if (!id) return
     call(`/api/donations/${id}`).then((d) => {
-      setF({ source: d.source, donor: { id: d.donor_id, label: d.donor_name }, donation_date: d.donation_date, incharge: d.incharge, payment_type: d.payment_type, receipt_number: d.receipt_number, auto_receipt: false, collection_box: d.collection_box, collection_box_no: d.collection_box_no, reference_no: d.reference_no, cheque_date: d.cheque_date, scan_file: d.scan_file, notes: d.notes })
+      setF({ source: d.source, donor: { id: d.donor_id, label: d.donor_name }, donation_date: d.donation_date, incharge: d.lay_leader ? `${d.incharge}_LL_${d.lay_leader}` : d.incharge, payment_type: d.payment_type, receipt_number: d.receipt_number, auto_receipt: false, collection_box: d.collection_box, collection_box_no: d.collection_box_no, reference_no: d.reference_no, cheque_date: d.cheque_date, scan_file: d.scan_file, notes: d.notes })
       setLines(d.lines.map((l) => ({ program_id: String(l.program_id), sub_program_id: String(l.sub_program_id), amount: String(l.amount) })))
       setLoading(false)
     }).catch((e) => { setError(e.message); setLoading(false) })
@@ -57,7 +57,7 @@ export default function DonationForm() {
             <SearchSelect key={f.source} value={f.donor} onChange={set('donor')} fetcher={fetchDonors} placeholder={f.source === 'Member' ? 'Search member...' : 'Search organization...'} />
           </Field>
           <Field label="Donation Date:" required><input type="date" max={todayIso()} className={inputCls} value={f.donation_date} onChange={(e) => set('donation_date')(e.target.value)} /></Field>
-          <Field label="Incharge:" required><Select value={f.incharge} onChange={set('incharge')} options={incharges} placeholder="Select Incharge" /></Field>
+          <Field label="Incharge:" required><Select value={f.incharge} onChange={set('incharge')} options={donationIncharges} placeholder="Select Incharge" /></Field>
         </div>
 
         <h2 className="font-semibold border-t border-slate-200 dark:border-slate-700 pt-6 mt-2 mb-4">Program Allocation</h2>

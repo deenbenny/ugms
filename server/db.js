@@ -74,6 +74,14 @@ CREATE TABLE IF NOT EXISTS users (
 );
 ALTER TABLE users ADD COLUMN IF NOT EXISTS sex TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS incharge TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS lay_leaders (
+  id ${ID},
+  incharge TEXT NOT NULL,
+  name TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1,
+  UNIQUE (incharge, name)
+);
 CREATE TABLE IF NOT EXISTS families (
   id ${ID},
   family_number TEXT UNIQUE,
@@ -188,6 +196,7 @@ CREATE TABLE IF NOT EXISTS donations (
   approved_at TEXT NOT NULL DEFAULT '',
   CHECK ((member_id IS NULL) != (organization_id IS NULL))
 );
+ALTER TABLE donations ADD COLUMN IF NOT EXISTS lay_leader TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS donations_date ON donations (donation_date);
 CREATE INDEX IF NOT EXISTS donations_member ON donations (member_id);
 CREATE INDEX IF NOT EXISTS donations_org ON donations (organization_id);

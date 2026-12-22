@@ -1,7 +1,7 @@
 import express, { Router } from 'express'
 import path from 'node:path'
 import { db, NOW } from './db.js'
-import { INCHARGES, REFERENCE_REQUIRED, ACCOUNTS, paymentTypes } from './lookups.js'
+import { INCHARGES, REFERENCE_REQUIRED, ACCOUNTS, paymentTypes, layLeaders } from './lookups.js'
 import { str, bad, paging, like, orderBy, idParam, isDate, today, toPaise, asRupees, scoped, scopeIncharge, inScope } from './util.js'
 import { saveUpload, uploadExists, readUpload, FILE_RE, MIME } from './files.js'
 
@@ -35,8 +35,9 @@ export async function parseDonation(b) {
   const donor = await db.prepare(`SELECT id FROM ${source === 'Member' ? 'members' : 'organizations'} WHERE id=?`).get(donorId)
   if (!donor) return { error: 'Select a donor.' }
   if (!isDate(b.donation_date) || b.donation_date > today()) return { error: 'Enter a valid donation date (not in the future).' }
-  const incharge = str(b.incharge)
+  const [incharge, lay_leader = ''] = str(b.incharge).split('_LL_') // "Incharge" or "Incharge_LL_LayLeader"
   if (!INCHARGES.includes(incharge)) return { error: 'Select an incharge.' }
+  if (lay_leader && !(await layLeaders(incharge)).includes(lay_leader)) return { error: 'Select a valid lay leader.' }
   const payment_type = str(b.payment_type)
   if (!paymentTypes().includes(payment_type)) return { error: 'Select a payment type.' }
   if (!Array.isArray(b.lines) || b.lines.length < 1 || b.lines.length > 20) return { error: 'Add at least one program allocation.' }
@@ -64,15 +65,15 @@ export async function parseDonation(b) {
   if (notes.length > 500) return { error: 'Notes are too long (max 500 characters).' }
   const receipt = str(b.receipt_number)
   if (!b.auto_receipt && !/^[A-Za-z0-9\-/]{1,30}$/.test(receipt)) return { error: 'Enter a receipt number (letters, digits, - or /).' }
-  return { data: { source, donor_id: donor.id, donation_date: b.donation_date, incharge, payment_type, reference_no: needRef || reference_no ? reference_no : '', cheque_date: needRef ? cheque_date : '', scan_file, collection_box, collection_box_no: collection_box ? collection_box_no : '', notes, receipt: b.auto_receipt ? null : receipt, lines, total } }
+  return { data: { source, donor_id: donor.id, donation_date: b.donation_date, incharge, lay_leader, payment_type, reference_no: needRef || reference_no ? reference_no : '', cheque_date: needRef ? cheque_date : '', scan_file, collection_box, collection_box_no: collection_box ? collection_box_no : '', notes, receipt: b.auto_receipt ? null : receipt, lines, total } }
 }
 
 // Caller must run this inside db.tx(); t is the transaction handle.
 export async function insertDonation(t, d, user, status = 'Pending') {
   {
-    const info = await t.prepare(`INSERT INTO donations (receipt_number,donation_date,member_id,organization_id,incharge,payment_type,reference_no,cheque_date,collection_box,collection_box_no,scan_file,notes,amount_paise,status,created_by)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(d.receipt || `TMP${Date.now()}${Math.random()}`, d.donation_date, d.source === 'Member' ? d.donor_id : null, d.source === 'Organization' ? d.donor_id : null,
-      d.incharge, d.payment_type, d.reference_no, d.cheque_date, d.collection_box, d.collection_box_no, d.scan_file, d.notes, d.total, status, user)
+    const info = await t.prepare(`INSERT INTO donations (receipt_number,donation_date,member_id,organization_id,incharge,lay_leader,payment_type,reference_no,cheque_date,collection_box,collection_box_no,scan_file,notes,amount_paise,status,created_by)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(d.receipt || `TMP${Date.now()}${Math.random()}`, d.donation_date, d.source === 'Member' ? d.donor_id : null, d.source === 'Organization' ? d.donor_id : null,
+      d.incharge, d.lay_leader || '', d.payment_type, d.reference_no, d.cheque_date, d.collection_box, d.collection_box_no, d.scan_file, d.notes, d.total, status, user)
     const id = Number(info.lastInsertRowid)
     const ins = t.prepare('INSERT INTO donation_lines (donation_id,sub_program_id,amount_paise) VALUES (?,?,?)')
     for (const l of d.lines) await ins.run(id, l.sub_program_id, l.amount)
@@ -121,6 +122,7 @@ r.get('/donations/:id', async (req, res) => {
 r.post('/donations', async (req, res) => {
   const { data, error } = await parseDonation(req.body || {}); if (error) return bad(res, error)
   if (!scopeIncharge(req, res, data)) return
+  if (data.lay_leader && !(await layLeaders(data.incharge)).includes(data.lay_leader)) return bad(res, 'Select a valid lay leader.')
   if (!await inScope(db, req, data.source === 'Member' ? 'members' : 'organizations', data.donor_id)) return bad(res, 'Select a donor.')
   try { res.status(201).json(await db.tx((t) => insertDonation(t, data, req.user.email))) } catch (e) { dup(res, e) }
 })
@@ -131,11 +133,12 @@ r.put('/donations/:id', async (req, res) => {
   if (cur.status !== 'Pending') return bad(res, 'Only pending donations can be edited.', 409)
   const { data: d, error } = await parseDonation(req.body || {}); if (error) return bad(res, error)
   if (!scopeIncharge(req, res, d)) return
+  if (d.lay_leader && !(await layLeaders(d.incharge)).includes(d.lay_leader)) return bad(res, 'Select a valid lay leader.')
   if (!await inScope(db, req, d.source === 'Member' ? 'members' : 'organizations', d.donor_id)) return bad(res, 'Select a donor.')
   try {
     await db.tx(async (t) => {
-      await t.prepare(`UPDATE donations SET receipt_number=?,donation_date=?,member_id=?,organization_id=?,incharge=?,payment_type=?,reference_no=?,cheque_date=?,collection_box=?,collection_box_no=?,scan_file=?,notes=?,amount_paise=? WHERE id=?`)
-        .run(d.receipt || cur.receipt_number, d.donation_date, d.source === 'Member' ? d.donor_id : null, d.source === 'Organization' ? d.donor_id : null, d.incharge, d.payment_type, d.reference_no, d.cheque_date, d.collection_box, d.collection_box_no, d.scan_file, d.notes, d.total, n)
+      await t.prepare(`UPDATE donations SET receipt_number=?,donation_date=?,member_id=?,organization_id=?,incharge=?,lay_leader=?,payment_type=?,reference_no=?,cheque_date=?,collection_box=?,collection_box_no=?,scan_file=?,notes=?,amount_paise=? WHERE id=?`)
+        .run(d.receipt || cur.receipt_number, d.donation_date, d.source === 'Member' ? d.donor_id : null, d.source === 'Organization' ? d.donor_id : null, d.incharge, d.lay_leader || '', d.payment_type, d.reference_no, d.cheque_date, d.collection_box, d.collection_box_no, d.scan_file, d.notes, d.total, n)
       await t.prepare('DELETE FROM donation_lines WHERE donation_id=?').run(n)
       const ins = t.prepare('INSERT INTO donation_lines (donation_id,sub_program_id,amount_paise) VALUES (?,?,?)')
       for (const l of d.lines) await ins.run(n, l.sub_program_id, l.amount)
