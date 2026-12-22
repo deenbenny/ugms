@@ -13,7 +13,7 @@ export const GROUPS = {
   task: { title: 'Task', tabs: [['activity_status', 'Activity Status', false], ['recurring_type', 'Recurring Type', false]] },
   general: { title: 'Organization', tabs: [
     ['organization', 'Organization', false], ['designation', 'Designation', true], ['contact_type', 'Contact Type', true], ['membership_status', 'Membership Status', false],
-    ['region', 'Region', true, true], ['country', 'Country', false], ['state', 'State', false]] },
+    ['region', 'Region', true, true], ['country', 'Country', true], ['state', 'State', true]] },
 }
 const KINDS = Object.fromEntries(Object.values(GROUPS).flatMap((g) => g.tabs.map(([kind, label, editable, lockName]) => [kind, { label, editable, lockName: !!lockName }])))
 delete KINDS.organization
