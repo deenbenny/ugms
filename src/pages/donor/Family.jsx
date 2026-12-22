@@ -1,15 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Folder, Pencil, ChevronDown, Trash2 } from 'lucide-react'
 import { call } from '../../api'
 import { useList, useLookups, useCanDelete } from '../../hooks'
 import { ListPage, RoundBtn, Modal, Field, inputCls, Select, PhoneField, CommunicateField, FormFooter } from '../../components/ui'
 
 function FamilyForm({ row, onClose, onSaved }) {
-  const { regions, incharges } = useLookups()
+  const { scope, regions, incharges } = useLookups()
   const [f, setF] = useState({ name: row?.name || '', region: row?.region || '', contact: row?.contact || '', no_mobile: !!row?.no_mobile, incharge: row?.incharge || '', communicate: row ? !!row.communicate : true })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const set = (k) => (v) => setF((s) => ({ ...s, [k]: v }))
+  useEffect(() => { if (scope) setF((x) => ({ ...x, incharge: scope })) }, [scope]) // a login linked to an incharge always saves under that incharge
   const submit = async (e) => {
     e.preventDefault(); setError(''); setSaving(true)
     try { await (row ? call(`/api/families/${row.id}`, 'PUT', f) : call('/api/families', 'POST', f)); onSaved() }
@@ -22,7 +23,7 @@ function FamilyForm({ row, onClose, onSaved }) {
           <Field label="Family Name:" required><input className={inputCls} placeholder="Enter Family Name" value={f.name} onChange={(e) => set('name')(e.target.value)} autoFocus /></Field>
           <Field label="Family Region:" required><Select value={f.region} onChange={set('region')} options={regions} placeholder="Select / Search Region" /></Field>
           <PhoneField noMobileContact="9620591818" contact={f.contact} noMobile={f.no_mobile} onContact={set('contact')} onNoMobile={set('no_mobile')} />
-          <Field label="Incharge:" required><Select value={f.incharge} onChange={set('incharge')} options={incharges} placeholder="Select / Search Incharge" /></Field>
+          <Field label="Incharge:" required>{scope != null ? <input className={inputCls} value={scope} disabled readOnly /> : <Select value={f.incharge} onChange={set('incharge')} options={incharges} placeholder="Select / Search Incharge" />}</Field>
           <CommunicateField value={f.communicate} onChange={set('communicate')} />
         </div>
         <FormFooter error={error} saving={saving} onClose={onClose} />
