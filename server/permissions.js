@@ -7,11 +7,11 @@ const ADMINS = (process.env.UGMS_ADMIN_EMAILS || 'ugmsfoundergs@gmail.com')
   .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
 export const roleOf = (email) => (ADMINS.includes(String(email || '').trim().toLowerCase()) ? 'admin' : 'moderator')
 
-// Records a moderator may edit when they created them. Table names are fixed here, never taken from the request.
+// Records a moderator may edit when they created them. For families, members and organizations (4th item true) the incharge of the record may edit it too. Table names are fixed here, never taken from the request.
 const OWNED = [
-  [/^\/families\/(\d+)$/, 'families', 'created_by'],
-  [/^\/members\/(\d+)(\/status)?$/, 'members', 'created_by'],
-  [/^\/organizations\/(\d+)$/, 'organizations', 'created_by'],
+  [/^\/families\/(\d+)$/, 'families', 'created_by', true],
+  [/^\/members\/(\d+)(\/status)?$/, 'members', 'created_by', true],
+  [/^\/organizations\/(\d+)$/, 'organizations', 'created_by', true],
   [/^\/donations\/(\d+)$/, 'donations', 'created_by'],
   [/^\/events\/(\d+)(\/status)?$/, 'events', 'created_by'],
   [/^\/allocations\/(\d+)\/(reschedule|return)$/, 'box_allocations', 'created_by'],
@@ -71,12 +71,14 @@ export const guard = async (req, res, next) => {
   if (SELF_SCOPED.some((re) => re.test(p))) return next()
 
   if (req.method === 'PUT' || req.method === 'PATCH') {
-    for (const [re, table, col] of OWNED) {
+    for (const [re, table, col, byIncharge] of OWNED) {
       const m = re.exec(p)
       if (!m) continue
-      const row = await db.prepare(`SELECT ${col} AS owner FROM ${table} WHERE id=?`).get(Number(m[1]))
+      const row = await db.prepare(`SELECT ${col} AS owner${byIncharge ? ', incharge' : ''} FROM ${table} WHERE id=?`).get(Number(m[1]))
       if (!row) return res.status(404).json({ error: 'Not found' })
-      if (String(row.owner || '').toLowerCase() !== req.user.email.toLowerCase()) return deny(res, 'You can only edit records you created.')
+      const mine = String(row.owner || '').toLowerCase() === req.user.email.toLowerCase()
+      const myIncharge = byIncharge && req.scope && row.incharge === req.scope // a login linked to an incharge may edit that incharge's records
+      if (!mine && !myIncharge) return deny(res, 'You can only edit records you created or that belong to your incharge.')
       return next()
     }
   }
