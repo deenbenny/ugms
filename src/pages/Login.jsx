@@ -29,13 +29,19 @@ export default function Login() {
   return (
     <div className="min-h-screen flex">
       <Scene />
-      <div className="flex-1 flex flex-col items-center justify-center bg-gradient-to-b from-slate-50 to-indigo-50 p-6">
-        <form onSubmit={submit} className="bg-white w-full max-w-[420px] shadow-2xl rounded-2xl px-10 pb-10 pt-24 relative mt-16">
-          <div className="absolute -top-14 left-1/2 -translate-x-1/2 w-28 h-28 rounded-full bg-white shadow-lg ring-4 ring-white overflow-hidden">
+      <div className="flex-1 flex flex-col items-center justify-center bg-white md:bg-gradient-to-b md:from-slate-50 md:to-indigo-50 p-6">
+        {/* Phone layout, same look as the splash screen: big seal, app name and version above the form */}
+        <div className="md:hidden text-center mb-6">
+          <img src="/logo.png" alt="UGMS logo" className="w-40 h-40 mx-auto" />
+          <h1 className="text-5xl font-bold text-black mt-5 tracking-wide">uDOMS</h1>
+          <p className="text-base text-slate-500 mt-1.5">Version: 1.0.0</p>
+        </div>
+        <form onSubmit={submit} className="bg-white w-full max-w-[420px] md:shadow-2xl rounded-2xl px-2 md:px-10 pb-6 md:pb-10 pt-2 md:pt-24 relative md:mt-16">
+          <div className="hidden md:block absolute -top-14 left-1/2 -translate-x-1/2 w-28 h-28 rounded-full bg-white shadow-lg ring-4 ring-white overflow-hidden">
             <img src="/logo.png" alt="UGMS logo" className="w-full h-full object-cover" />
           </div>
-          <h1 className="text-2xl font-semibold text-center">Welcome</h1>
-          <div className="mb-8" />
+          <h1 className="hidden md:block text-2xl font-semibold text-center">Welcome</h1>
+          <div className="md:mb-8" />
           <label className="block text-sm mb-1.5">Email address</label>
           <input className={`${input} mb-4`} type="email" placeholder="Email address" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
           <div className="flex justify-between text-sm mb-1.5"><label>Password</label><a href="#/auth/login" className="text-brand font-medium">Forgot password?</a></div>
@@ -47,7 +53,12 @@ export default function Login() {
           {error && <p role="alert" className="text-sm text-red-600 mb-4">{error}</p>}
           <button disabled={busy} className="w-full disabled:opacity-60 bg-brand hover:bg-brand-dark text-white font-semibold text-sm rounded-lg py-3 shadow-md shadow-indigo-200">{busy ? 'Signing in…' : 'Sign in'}</button>
         </form>
-        <p className="text-xs text-slate-400 mt-8">Copyright © 2026 UGMS. All rights reserved</p>
+        <p className="hidden md:block text-xs text-slate-400 mt-8">Copyright © 2026 UGMS. All rights reserved</p>
+        <div className="md:hidden text-center mt-8">
+          <p className="text-sm text-slate-500">Powered by</p>
+          <p className="text-lg font-bold text-[#0a0a5c]">United Gospel Missionary Society</p>
+          <div className="w-1/3 h-[3px] bg-red-600 rounded mx-auto mt-2" />
+        </div>
       </div>
     </div>
   )
