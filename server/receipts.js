@@ -68,6 +68,14 @@ export async function parseDonation(b) {
   return { data: { source, donor_id: donor.id, donation_date: b.donation_date, incharge, lay_leader, payment_type, reference_no: needRef || reference_no ? reference_no : '', cheque_date: needRef ? cheque_date : '', scan_file, collection_box, collection_box_no: collection_box ? collection_box_no : '', notes, receipt: b.auto_receipt ? null : receipt, lines, total } }
 }
 
+// Next automatic receipt number: IRN00000001 for the first, then one more than the highest IRN number in use (not the row id, so deleted
+// or failed rows never leave gaps). A lock keeps two saves at once apart.
+async function nextReceipt(t) {
+  await t.prepare('SELECT pg_advisory_xact_lock(?)').get(7103)
+  const row = await t.prepare("SELECT COALESCE(MAX(CAST(SUBSTRING(receipt_number FROM 4) AS BIGINT)), 0) + 1 AS n FROM donations WHERE receipt_number ~ '^IRN[0-9]{1,12}$'").get()
+  return `IRN${String(row.n).padStart(8, '0')}`
+}
+
 // Caller must run this inside db.tx(); t is the transaction handle.
 export async function insertDonation(t, d, user, status = 'Pending') {
   {
@@ -77,7 +85,7 @@ export async function insertDonation(t, d, user, status = 'Pending') {
     const id = Number(info.lastInsertRowid)
     const ins = t.prepare('INSERT INTO donation_lines (donation_id,sub_program_id,amount_paise) VALUES (?,?,?)')
     for (const l of d.lines) await ins.run(id, l.sub_program_id, l.amount)
-    const receipt = d.receipt || `IRN${String(id).padStart(8, '0')}`
+    const receipt = d.receipt || await nextReceipt(t)
     if (!d.receipt) await t.prepare('UPDATE donations SET receipt_number=? WHERE id=?').run(receipt, id)
     return { id, receipt }
   }
