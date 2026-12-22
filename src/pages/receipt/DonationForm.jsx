@@ -68,7 +68,7 @@ export default function DonationForm() {
               <Select value={l.program_id} onChange={(v) => setLine(i, { program_id: v, sub_program_id: '' })} options={programs.map((p) => ({ value: String(p.id), label: p.name }))} placeholder="Select Program" />
             </Field>
             <Field label={i === 0 ? 'Sub Program:' : ''} required={i === 0}>
-              <Select value={l.sub_program_id} onChange={(v) => setLine(i, { sub_program_id: v })} options={subs.filter((s) => String(s.program_id) === l.program_id).map((s) => ({ value: String(s.id), label: `${s.name} (${s.fiscal_year})` }))} placeholder="Select Sub Program" />
+              <Select value={l.sub_program_id} onChange={(v) => setLine(i, { sub_program_id: v })} options={subs.filter((s) => String(s.program_id) === l.program_id).map((s) => ({ value: String(s.id), label: s.name }))} placeholder="Select Sub Program" />
             </Field>
             <Field label={i === 0 ? 'Amount:' : ''}><input type="number" min="0" step="0.01" className={inputCls} placeholder="0" aria-label="Amount" value={l.amount} onChange={(e) => setLine(i, { amount: e.target.value })} /></Field>
             <div className="mb-4">{lines.length > 1 && <button type="button" aria-label="Remove allocation" className="text-red-500 p-2" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}><Trash2 size={16} /></button>}</div>
