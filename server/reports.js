@@ -31,8 +31,17 @@ const q = (sql, args) => db.all(sql, ...args, CAP + 1)
 const amt = (rows, key = 'amount') => rows.reduce((s, x) => s + (x[key] || 0), 0)
 const card = (label, value, isMoney) => ({ label, value: isMoney ? asRupees(value) : value, money: !!isMoney })
 
+// A scoped login always reports on its own incharge only (the incharge filter is forced, whatever the request says).
+r.use('/reports', (req, res, next) => {
+  if (req.scope == null) return next()
+  if (!INCHARGES.includes(req.scope)) return res.status(403).json({ error: 'Your login is not linked to an incharge. Ask an admin to link it.' })
+  if (req.path === '/deposit') return res.status(403).json({ error: 'Only admins can view the deposit report.' }) // covers every incharge's money
+  req.query.incharge = req.scope
+  next()
+})
+
 r.get('/reports/options', async (req, res) => res.json({
-  incharges: INCHARGES, regions: regions(), donor_types: donorTypes(), payment_types: paymentTypes(), magazines: magazines(), genders: GENDERS,
+  incharges: req.scope == null ? INCHARGES : INCHARGES.filter((i) => i === req.scope), regions: regions(), donor_types: donorTypes(), payment_types: paymentTypes(), magazines: magazines(), genders: GENDERS,
   programs: await db.prepare('SELECT id, name FROM programs WHERE active=1 ORDER BY name').all(),
 }))
 
@@ -158,6 +167,7 @@ r.get('/reports/tally', async (req, res) => {
   const tab = req.query.tab === 'existing' ? 'existing' : 'new'
   const c = ["d.status='Approved'", 'd.donation_date BETWEEN ? AND ?', tab === 'new' ? "d.donation_date >= '2026-04-01'" : "d.donation_date < '2026-04-01'"], a = [rg.from, rg.to]
   const pt = pick(req.query.payment_type, paymentTypes()); if (pt) { c.push('d.payment_type=?'); a.push(pt) }
+  if (req.scope != null) { c.push('d.incharge=?'); a.push(req.scope) }
   const rows = await q(`SELECT d.donation_date AS date, d.receipt_number, ${DONOR} AS donor, d.payment_type, p.name AS program, sp.name AS sub_program, l.amount_paise AS amount
     FROM donation_lines l JOIN donations d ON d.id=l.donation_id ${JOIN_D} JOIN sub_programs sp ON sp.id=l.sub_program_id JOIN programs p ON p.id=sp.program_id
     WHERE ${c.join(' AND ')} ORDER BY d.donation_date, d.id LIMIT ?`, a)

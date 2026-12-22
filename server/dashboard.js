@@ -21,7 +21,9 @@ const nextDays = (n) => Array.from({ length: n }, (_, i) => { const d = new Date
 r.get('/dashboard', async (req, res) => {
   const fy = str(req.query.fy) || currentFy(), rg = fyRange(fy)
   if (!rg) return bad(res, 'Invalid fiscal year.')
-  const A = [rg.from, rg.to], base = "d.status='Approved' AND d.donation_date BETWEEN ? AND ?"
+  const A = [rg.from, rg.to], sc = req.scope != null // scoped logins: only their own incharge's figures
+  if (sc) A.push(req.scope || '(none)')
+  const base = "d.status='Approved' AND d.donation_date BETWEEN ? AND ?" + (sc ? ' AND d.incharge=?' : '')
   const group = async (key) => rupees(await db.prepare(`SELECT ${key} AS name, COUNT(*) AS count, SUM(d.amount_paise) AS amount FROM donations d ${JOIN_D} WHERE ${base} GROUP BY ${key} ORDER BY amount DESC`).all(...A), ['amount'])
 
   const pay = (await db.prepare(`SELECT d.payment_type, SUM(d.amount_paise) AS collected,
@@ -35,13 +37,13 @@ r.get('/dashboard', async (req, res) => {
   const donors = [['Recent Donors', recent], ['Repeated Donors', repeated], ['Total', total]].map(([label, v]) => ({ label, amount: asRupees(v.amount), count: v.count }))
 
   const days = nextDays(7), ph = days.map(() => '?').join(',')
-  const upcoming = (field) => db.prepare(`SELECT m.name, m.donor_number, m.${field} AS date, m.contact, m.incharge FROM members m WHERE m.${field} <> '' AND substr(m.${field},6,5) IN (${ph}) ORDER BY substr(m.${field},6,5), m.name LIMIT 100`).all(...days)
+  const upcoming = (field) => db.prepare(`SELECT m.name, m.donor_number, m.${field} AS date, m.contact, m.incharge FROM members m WHERE m.${field} <> '' AND substr(m.${field},6,5) IN (${ph})${sc ? ' AND m.incharge=?' : ''} ORDER BY substr(m.${field},6,5), m.name LIMIT 100`).all(...days, ...(sc ? [req.scope || '(none)'] : []))
 
   const t = today()
   const boxesToday = await db.prepare(`SELECT a.id, COALESCE(m.name, o.name) AS donor, b.box_number, a.incharge, a.assigned_date, a.opening_date
     FROM box_allocations a JOIN collection_boxes b ON b.id=a.box_id LEFT JOIN members m ON m.id=a.member_id LEFT JOIN organizations o ON o.id=a.organization_id
-    WHERE a.status='Active' AND a.opening_date=? ORDER BY a.id LIMIT 200`).all(t)
-  const mgmt = await Promise.all(INCHARGES.map(async (ic) => {
+    WHERE a.status='Active' AND a.opening_date=?${sc ? ' AND a.incharge=?' : ''} ORDER BY a.id LIMIT 200`).all(t, ...(sc ? [req.scope || '(none)'] : []))
+  const mgmt = await Promise.all((sc ? INCHARGES.filter((i) => i === req.scope) : INCHARGES).map(async (ic) => {
     const c = async (sql, ...a) => (await db.get(sql, ...a)).c
     return { incharge: ic,
       boxes: await c('SELECT COUNT(*) c FROM collection_boxes WHERE incharge=?', ic),
@@ -59,7 +61,7 @@ r.get('/dashboard', async (req, res) => {
 })
 
 /* Recent Activity: latest approved deposits and latest donations */
-r.get('/recent/deposits', async (req, res) => res.json(rupees(await db.prepare("SELECT id, deposit_number, deposit_date, account_name, bank, amount_paise AS amount FROM deposits WHERE status='Approved' ORDER BY deposit_date DESC, id DESC LIMIT 5").all(), ['amount'])))
-r.get('/recent/donations', async (req, res) => res.json(rupees(await db.prepare(`SELECT d.id, d.receipt_number, d.donation_date, ${DONOR} AS donor, d.payment_type, d.status, d.amount_paise AS amount FROM donations d ${JOIN_D} ORDER BY d.donation_date DESC, d.id DESC LIMIT 5`).all(), ['amount'])))
+r.get('/recent/deposits', async (req, res) => req.scope != null ? res.json([]) : res.json(rupees(await db.prepare("SELECT id, deposit_number, deposit_date, account_name, bank, amount_paise AS amount FROM deposits WHERE status='Approved' ORDER BY deposit_date DESC, id DESC LIMIT 5").all(), ['amount'])))
+r.get('/recent/donations', async (req, res) => res.json(rupees(await db.prepare(`SELECT d.id, d.receipt_number, d.donation_date, ${DONOR} AS donor, d.payment_type, d.status, d.amount_paise AS amount FROM donations d ${JOIN_D} ${req.scope != null ? 'WHERE d.incharge=?' : ''} ORDER BY d.donation_date DESC, d.id DESC LIMIT 5`).all(...(req.scope != null ? [req.scope || '(none)'] : [])), ['amount'])))
 
 export default r

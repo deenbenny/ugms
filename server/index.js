@@ -52,7 +52,7 @@ app.post('/api/auth/login', async (req, res) => {
 })
 
 app.get('/api/auth/me', requireAuth, async (req, res) => {
-  const u = await db.prepare('SELECT email, name, sex, created_at FROM users WHERE id = ?').get(req.user.sub)
+  const u = await db.prepare('SELECT email, name, sex, incharge, created_at FROM users WHERE id = ?').get(req.user.sub)
   if (!u) return res.status(401).json({ error: 'Unauthorized' })
   res.json({ user: { ...u, role: roleOf(u.email) } })
 })

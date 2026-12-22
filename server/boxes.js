@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { db } from './db.js'
 import { INCHARGES } from './lookups.js'
-import { str, bad, paging, like, idParam, isDate, today } from './util.js'
+import { str, bad, paging, like, idParam, isDate, today, scoped } from './util.js'
 
 const r = Router()
 const BOX_RE = /^\d{4}$/
@@ -14,15 +14,17 @@ r.get('/boxes', async (req, res) => {
   const conds = [], args = []
   const w = like({ number: 'box_number', incharge: 'incharge' }, req.query); if (w) { conds.push(w.sql); args.push(w.arg) }
   if (['Available', 'Allocated', 'Damaged'].includes(req.query.status)) { conds.push('status=?'); args.push(req.query.status) }
+  scoped(req, 'incharge', conds, args)
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c FROM collection_boxes ${where}`).get(...args)).c
   res.json({ total, rows: await db.prepare(`SELECT * FROM collection_boxes ${where} ORDER BY box_number LIMIT ? OFFSET ?`).all(...args, size, offset) })
 })
 r.get('/boxes/options', async (req, res) => { // boxes of an incharge that can be allocated now
-  res.json(await db.prepare("SELECT id, box_number FROM collection_boxes WHERE status='Available' AND incharge=? ORDER BY box_number LIMIT 500").all(str(req.query.incharge)))
+  const ic = req.scope == null ? str(req.query.incharge) : req.scope
+  res.json(ic ? await db.prepare("SELECT id, box_number FROM collection_boxes WHERE status='Available' AND incharge=? ORDER BY box_number LIMIT 500").all(ic) : [])
 })
 r.post('/boxes', async (req, res) => {
-  const b = req.body || {}, incharge = str(b.incharge), description = str(b.description)
+  const b = req.body || {}, incharge = req.scope == null ? str(b.incharge) : req.scope, description = str(b.description)
   if (!INCHARGES.includes(incharge)) return bad(res, 'Select a box incharge.')
   if (!BOX_RE.test(str(b.start)) || !BOX_RE.test(str(b.end))) return bad(res, 'Start and end numbers must be 4 digits.')
   const a = Number(b.start), z = Number(b.end)
@@ -45,12 +47,13 @@ r.get('/allocations', async (req, res) => {
   const conds = [], args = []
   const w = like({ donor: 'COALESCE(m.name, o.name)', box: 'b.box_number', incharge: 'a.incharge' }, req.query); if (w) { conds.push(w.sql); args.push(w.arg) }
   if (['Active', 'Returned'].includes(req.query.status)) { conds.push('a.status=?'); args.push(req.query.status) }
+  scoped(req, 'a.incharge', conds, args)
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c FROM box_allocations a JOIN collection_boxes b ON b.id=a.box_id LEFT JOIN members m ON m.id=a.member_id LEFT JOIN organizations o ON o.id=a.organization_id ${where}`).get(...args)).c
   res.json({ total, rows: await db.prepare(`${AL_SELECT} ${where} ORDER BY a.id DESC LIMIT ? OFFSET ?`).all(...args, size, offset) })
 })
 r.post('/allocations', async (req, res) => {
-  const b = req.body || {}, incharge = str(b.incharge)
+  const b = req.body || {}, incharge = req.scope == null ? str(b.incharge) : req.scope
   if (!INCHARGES.includes(incharge)) return bad(res, 'Select a box incharge.')
   const source = b.source === 'Organization' ? 'Organization' : 'Member'
   if (!await db.prepare(`SELECT 1 FROM ${source === 'Member' ? 'members' : 'organizations'} WHERE id=?`).get(Number(b.donor_id))) return bad(res, 'Select a donor.')
@@ -82,7 +85,7 @@ r.post('/allocations', async (req, res) => {
 const active = async (req, res) => {
   const n = idParam(req, res); if (n === null) return null
   const a = await db.prepare('SELECT * FROM box_allocations WHERE id=?').get(n)
-  if (!a) { bad(res, 'Not found', 404); return null }
+  if (!a || (req.scope != null && a.incharge !== req.scope)) { bad(res, 'Not found', 404); return null }
   if (a.status !== 'Active') { bad(res, 'This allocation has already been returned.', 409); return null }
   return a
 }

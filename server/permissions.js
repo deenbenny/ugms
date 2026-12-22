@@ -32,6 +32,8 @@ const deny = (res, msg) => res.status(403).json({ error: msg })
 export const guard = async (req, res, next) => {
   const role = roleOf(req.user?.email)
   req.user.role = role
+  // Admins see everything. Everyone else only sees the families, members, donors and receipts of the incharge linked to their login ('' = none linked, sees nothing).
+  req.scope = role === 'admin' ? null : ((await db.prepare('SELECT incharge FROM users WHERE id=?').get(req.user.sub))?.incharge || '')
   if (DONATION_DECISION(req) && !DONATION_APPROVERS.includes(String(req.user?.email || '').trim().toLowerCase())) return deny(res, 'Only the founder account can approve, reject, disable or delete donation receipts.')
   if (role === 'admin' || req.method === 'GET' || req.method === 'HEAD') return next()
 

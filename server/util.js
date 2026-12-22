@@ -34,3 +34,20 @@ export const toPaise = (v) => {
   return Number.isFinite(n) && n > 0 && n <= 1e9 ? Math.round(n * 100) : null
 }
 export const asRupees = (p) => p / 100
+
+// ---- Incharge scoping: req.scope is null for admins (see everything) or the incharge name linked to the login.
+// A non-admin login with no incharge linked (scope '') sees nothing.
+export const scoped = (req, col, conds, args) => {
+  if (req.scope == null) return
+  if (req.scope) { conds.push(`${col}=?`); args.push(req.scope) } else conds.push('1=0')
+}
+// Saves by a scoped login always carry their own incharge. Replies 403 and returns false when none is linked.
+export const scopeIncharge = (req, res, data) => {
+  if (req.scope == null) return true
+  if (!req.scope) { res.status(403).json({ error: 'Your login is not linked to an incharge. Ask an admin to link it.' }); return false }
+  data.incharge = req.scope
+  return true
+}
+// True when the row (table is always a fixed name from the caller) belongs to the login's incharge, or the login is an admin.
+export const inScope = async (db, req, table, n, col = 'incharge') =>
+  req.scope == null || (!!req.scope && (await db.prepare(`SELECT ${col} AS v FROM ${table} WHERE id=?`).get(n))?.v === req.scope)

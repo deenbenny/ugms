@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS users (
   created_at ${T}
 );
 ALTER TABLE users ADD COLUMN IF NOT EXISTS sex TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS incharge TEXT NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS families (
   id ${ID},
   family_number TEXT UNIQUE,

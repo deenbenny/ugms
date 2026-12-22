@@ -2,7 +2,7 @@ import express, { Router } from 'express'
 import path from 'node:path'
 import { db, NOW } from './db.js'
 import { INCHARGES, REFERENCE_REQUIRED, ACCOUNTS, paymentTypes } from './lookups.js'
-import { str, bad, paging, like, orderBy, idParam, isDate, today, toPaise, asRupees } from './util.js'
+import { str, bad, paging, like, orderBy, idParam, isDate, today, toPaise, asRupees, scoped, scopeIncharge, inScope } from './util.js'
 import { saveUpload, uploadExists, readUpload, FILE_RE, MIME } from './files.js'
 
 const r = Router()
@@ -89,6 +89,7 @@ r.get('/donations/available', async (req, res) => {
   if (str(req.query.user)) { conds.push('d.created_by=?'); args.push(str(req.query.user)) }
   const q = like({ q: 'd.receipt_number' }, { q: req.query.q })
   if (q) { conds.push(q.sql); args.push(q.arg) }
+  scoped(req, 'd.incharge', conds, args)
   const rows = await db.prepare(`SELECT ${DON_COLS} ${DON_FROM} WHERE ${conds.join(' AND ')} ORDER BY d.donation_date DESC, d.id DESC LIMIT 200`).all(...args)
   res.json(rows.map(donOut))
 })
@@ -101,6 +102,7 @@ r.get('/donations', async (req, res) => {
   if (isDate(req.query.to)) { conds.push('d.donation_date <= ?'); args.push(req.query.to) }
   if (['Pending', 'Approved'].includes(req.query.status)) { conds.push('d.status = ?'); args.push(req.query.status) }
   if (str(req.query.user)) { conds.push('d.created_by = ?'); args.push(str(req.query.user)) }
+  scoped(req, 'd.incharge', conds, args)
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c ${DON_FROM} ${where}`).get(...args)).c
   const sortBy = orderBy(req.query, { receipt_number: 'd.receipt_number', donation_date: 'd.donation_date', donor_name: 'lower(COALESCE(m.name, o.name))', sub_programs: 'sub_programs', collection_box: 'd.collection_box', payment_type: 'lower(d.payment_type)', cheque_date: 'd.cheque_date', created_by: 'lower(d.created_by)', amount: 'd.amount_paise', status: 'd.status', region: 'lower(COALESCE(f.region, o.region))', notes: 'lower(d.notes)' }, 'd.donation_date DESC, d.id DESC', 'd.id DESC')
@@ -109,7 +111,7 @@ r.get('/donations', async (req, res) => {
 r.get('/donations/:id', async (req, res) => {
   const n = idParam(req, res); if (n === null) return
   const d = await db.prepare(`SELECT ${DON_COLS} ${DON_FROM} WHERE d.id=?`).get(n)
-  if (!d) return bad(res, 'Not found', 404)
+  if (!d || (req.scope != null && d.incharge !== req.scope)) return bad(res, 'Not found', 404)
   const lines = (await db.prepare(`SELECT l.sub_program_id, l.amount_paise, s.name AS sub_program, s.program_id, p.name AS program FROM donation_lines l JOIN sub_programs s ON s.id=l.sub_program_id JOIN programs p ON p.id=s.program_id WHERE l.donation_id=? ORDER BY l.id`).all(n))
     .map((l) => ({ ...l, amount: asRupees(l.amount_paise) }))
   const u = await db.prepare('SELECT name FROM users WHERE email=?').get(d.created_by)
@@ -118,14 +120,18 @@ r.get('/donations/:id', async (req, res) => {
 })
 r.post('/donations', async (req, res) => {
   const { data, error } = await parseDonation(req.body || {}); if (error) return bad(res, error)
+  if (!scopeIncharge(req, res, data)) return
+  if (!await inScope(db, req, data.source === 'Member' ? 'members' : 'organizations', data.donor_id)) return bad(res, 'Select a donor.')
   try { res.status(201).json(await db.tx((t) => insertDonation(t, data, req.user.email))) } catch (e) { dup(res, e) }
 })
 r.put('/donations/:id', async (req, res) => {
   const n = idParam(req, res); if (n === null) return
-  const cur = await db.prepare('SELECT status, receipt_number FROM donations WHERE id=?').get(n)
-  if (!cur) return bad(res, 'Not found', 404)
+  const cur = await db.prepare('SELECT status, receipt_number, incharge FROM donations WHERE id=?').get(n)
+  if (!cur || (req.scope != null && cur.incharge !== req.scope)) return bad(res, 'Not found', 404)
   if (cur.status !== 'Pending') return bad(res, 'Only pending donations can be edited.', 409)
   const { data: d, error } = await parseDonation(req.body || {}); if (error) return bad(res, error)
+  if (!scopeIncharge(req, res, d)) return
+  if (!await inScope(db, req, d.source === 'Member' ? 'members' : 'organizations', d.donor_id)) return bad(res, 'Select a donor.')
   try {
     await db.tx(async (t) => {
       await t.prepare(`UPDATE donations SET receipt_number=?,donation_date=?,member_id=?,organization_id=?,incharge=?,payment_type=?,reference_no=?,cheque_date=?,collection_box=?,collection_box_no=?,scan_file=?,notes=?,amount_paise=? WHERE id=?`)

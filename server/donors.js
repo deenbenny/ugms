@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { db } from './db.js'
 import { INCHARGES, FISCAL_YEARS, ACCOUNTS, REFERENCE_REQUIRED, GENDERS, TITLES, RELATIONSHIPS, NATIONALITIES, DENOMINATIONS, EDUCATIONS, contactTypes, regions, donorTypes, paymentTypes, recurringTypes, magazines } from './lookups.js'
-import { str, bad, paging, like, orderBy, idParam as id, isDate, today } from './util.js'
+import { str, bad, paging, like, orderBy, idParam as id, isDate, today, scoped, scopeIncharge, inScope } from './util.js'
 
 const r = Router()
 const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/
@@ -71,12 +71,16 @@ r.get('/lookups', async (req, res) => res.json({ regions: regions(), incharges: 
 r.get('/users/options', async (req, res) => res.json((await db.prepare('SELECT email FROM users ORDER BY email').all()).map((u) => u.email)))
 
 /* ---------- Families ---------- */
-r.get('/families/options', async (req, res) => res.json(await db.prepare('SELECT id, name FROM families ORDER BY name').all()))
+r.get('/families/options', async (req, res) => {
+  const conds = [], args = []; scoped(req, 'incharge', conds, args)
+  res.json(await db.prepare(`SELECT id, name FROM families ${conds.length ? `WHERE ${conds.join(' AND ')}` : ''} ORDER BY name`).all(...args))
+})
 r.get('/families', async (req, res) => {
   const { size, offset } = paging(req.query)
   const w = like({ name: 'name', number: 'family_number', phone: 'contact' }, req.query)
-  const where = w ? `WHERE ${w.sql}` : ''
-  const args = w ? [w.arg] : []
+  const conds = w ? [w.sql] : [], args = w ? [w.arg] : []
+  scoped(req, 'incharge', conds, args)
+  const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c FROM families ${where}`).get(...args)).c
   const sortBy = orderBy(req.query, { family_number: 'family_number', name: 'lower(name)', region: 'lower(region)', nationality: 'lower(nationality)' }, 'id DESC', 'id DESC')
   const rows = await db.prepare(`SELECT * FROM families ${where} ORDER BY ${sortBy} LIMIT ? OFFSET ?`).all(...args, size, offset)
@@ -85,6 +89,7 @@ r.get('/families', async (req, res) => {
 r.post('/families', async (req, res) => {
   const { data, error } = parse(req.body || {})
   if (error) return bad(res, error)
+  if (!scopeIncharge(req, res, data)) return
   // A new family also gets a matching member record (same name, contact and incharge), created in the same transaction.
   const out = await db.tx(async (t) => {
     const info = await t.prepare('INSERT INTO families (family_number,name,region,contact,no_mobile,incharge,communicate,created_by) VALUES (?,?,?,?,?,?,?,?)')
@@ -103,6 +108,8 @@ r.put('/families/:id', async (req, res) => {
   const n = id(req, res); if (n === null) return
   const { data, error } = parse(req.body || {})
   if (error) return bad(res, error)
+  if (!await inScope(db, req, 'families', n)) return bad(res, 'Not found', 404)
+  if (!scopeIncharge(req, res, data)) return
   const info = await db.prepare('UPDATE families SET name=?,region=?,contact=?,no_mobile=?,incharge=?,communicate=? WHERE id=?')
     .run(data.name, data.region, data.contact, data.no_mobile, data.incharge, data.communicate, n)
   info.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Not found' })
@@ -115,6 +122,7 @@ r.get('/members', async (req, res) => {
   const conds = [], args = []
   const w = like({ name: 'm.name', number: 'm.donor_number', phone: 'm.contact', family: 'f.name', incharge: 'm.incharge' }, req.query)
   if (w) { conds.push(w.sql); args.push(w.arg) }
+  scoped(req, 'm.incharge', conds, args)
   if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.from || '')) { conds.push('m.membership_date >= ?'); args.push(req.query.from) }
   if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.to || '')) { conds.push('m.membership_date <= ?'); args.push(req.query.to) }
   if (['Active', 'InActive'].includes(req.query.status)) { conds.push('m.status = ?'); args.push(req.query.status) }
@@ -127,8 +135,9 @@ r.get('/members', async (req, res) => {
 r.post('/members', async (req, res) => {
   const { data, error } = parse(req.body || {}, { needFamily: true })
   if (error) return bad(res, error)
+  if (!scopeIncharge(req, res, data)) return
   const fid = Number(req.body.family_id)
-  if (!await db.prepare('SELECT 1 FROM families WHERE id=?').get(fid)) return bad(res, 'Select a family.')
+  if (!await db.prepare('SELECT 1 FROM families WHERE id=?').get(fid) || !await inScope(db, req, 'families', fid)) return bad(res, 'Select a family.')
   const info = await db.prepare('INSERT INTO members (donor_number,family_id,name,contact,no_mobile,pan,incharge,communicate,dob,wedding_date,gender,magazine,title,first_name,middle_name,last_name,relationship,nationality,denomination,education,occupation,aadhar,mission_interest,notes,additional_contacts,email,membership_date,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     .run(`TMP${Date.now()}${Math.random()}`, fid, data.name, data.contact, data.no_mobile, data.pan, data.incharge, data.communicate, data.dob, data.wedding_date, data.gender, data.magazine, data.title, data.first_name, data.middle_name, data.last_name, data.relationship, data.nationality, data.denomination, data.education, data.occupation, data.aadhar, data.mission_interest, data.notes, data.additional_contacts, data.email, data.membership_date || today(), req.user.email)
   await db.tx(async (t) => t.prepare('UPDATE members SET donor_number=? WHERE id=?').run(await nextNumber(t, 'members', 'donor_number', 'UM'), info.lastInsertRowid))
@@ -138,8 +147,10 @@ r.put('/members/:id', async (req, res) => {
   const n = id(req, res); if (n === null) return
   const { data, error } = parse(req.body || {}, { needFamily: true })
   if (error) return bad(res, error)
+  if (!await inScope(db, req, 'members', n)) return bad(res, 'Not found', 404)
+  if (!scopeIncharge(req, res, data)) return
   const fid = Number(req.body.family_id)
-  if (!await db.prepare('SELECT 1 FROM families WHERE id=?').get(fid)) return bad(res, 'Select a family.')
+  if (!await db.prepare('SELECT 1 FROM families WHERE id=?').get(fid) || !await inScope(db, req, 'families', fid)) return bad(res, 'Select a family.')
   const info = await db.prepare('UPDATE members SET family_id=?,name=?,contact=?,no_mobile=?,pan=?,incharge=?,communicate=?,dob=?,wedding_date=?,gender=?,magazine=?,title=?,first_name=?,middle_name=?,last_name=?,relationship=?,nationality=?,denomination=?,education=?,occupation=?,aadhar=?,mission_interest=?,notes=?,additional_contacts=?,email=?,membership_date=COALESCE(?, membership_date) WHERE id=?')
     .run(fid, data.name, data.contact, data.no_mobile, data.pan, data.incharge, data.communicate, data.dob, data.wedding_date, data.gender, data.magazine, data.title, data.first_name, data.middle_name, data.last_name, data.relationship, data.nationality, data.denomination, data.education, data.occupation, data.aadhar, data.mission_interest, data.notes, data.additional_contacts, data.email, data.membership_date || null, n)
   info.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Not found' })
@@ -147,6 +158,7 @@ r.put('/members/:id', async (req, res) => {
 r.patch('/members/:id/status', async (req, res) => {
   const n = id(req, res); if (n === null) return
   if (!['Active', 'InActive'].includes(req.body?.status)) return bad(res, 'Invalid status')
+  if (!await inScope(db, req, 'members', n)) return bad(res, 'Not found', 404)
   const info = await db.prepare('UPDATE members SET status=? WHERE id=?').run(req.body.status, n)
   info.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Not found' })
 })
@@ -155,8 +167,9 @@ r.patch('/members/:id/status', async (req, res) => {
 r.get('/organizations', async (req, res) => {
   const { size, offset } = paging(req.query)
   const w = like({ name: 'name', number: 'donor_number', phone: 'contact' }, req.query)
-  const where = w ? `WHERE ${w.sql}` : ''
-  const args = w ? [w.arg] : []
+  const conds = w ? [w.sql] : [], args = w ? [w.arg] : []
+  scoped(req, 'incharge', conds, args)
+  const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c FROM organizations ${where}`).get(...args)).c
   const rows = await db.prepare(`SELECT * FROM organizations ${where} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...args, size, offset)
   res.json({ rows, total })
@@ -164,6 +177,7 @@ r.get('/organizations', async (req, res) => {
 r.post('/organizations', async (req, res) => {
   const { data, error } = parse(req.body || {}, { needType: true })
   if (error) return bad(res, error)
+  if (!scopeIncharge(req, res, data)) return
   const info = await db.prepare('INSERT INTO organizations (donor_number,name,region,donor_type,contact,no_mobile,pan,incharge,created_by) VALUES (?,?,?,?,?,?,?,?,?)')
     .run(`TMP${Date.now()}${Math.random()}`, data.name, data.region, data.donor_type, data.contact, data.no_mobile, data.pan, data.incharge, req.user.email)
   await db.prepare('UPDATE organizations SET donor_number=? WHERE id=?').run(`II${String(info.lastInsertRowid).padStart(5, '0')}`, info.lastInsertRowid)
@@ -173,6 +187,8 @@ r.put('/organizations/:id', async (req, res) => {
   const n = id(req, res); if (n === null) return
   const { data, error } = parse(req.body || {}, { needType: true })
   if (error) return bad(res, error)
+  if (!await inScope(db, req, 'organizations', n)) return bad(res, 'Not found', 404)
+  if (!scopeIncharge(req, res, data)) return
   const info = await db.prepare('UPDATE organizations SET name=?,region=?,donor_type=?,contact=?,no_mobile=?,pan=?,incharge=? WHERE id=?')
     .run(data.name, data.region, data.donor_type, data.contact, data.no_mobile, data.pan, data.incharge, n)
   info.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Not found' })
