@@ -22,7 +22,7 @@ function MagazinePicker({ value, options, onChange }) {
 }
 
 function MemberForm({ row, onClose, onSaved }) {
-  const { incharges, genders = [], magazines = [], titles = [], relationships = [], nationalities = [], denominations = [], educations = [], contactTypes = [] } = useLookups()
+  const { scope, incharges, genders = [], magazines = [], titles = [], relationships = [], nationalities = [], denominations = [], educations = [], contactTypes = [] } = useLookups()
   const [families, setFamilies] = useState([])
   useEffect(() => { call('/api/families/options').then(setFamilies).catch(() => {}) }, [])
   const [f, setF] = useState({
@@ -38,6 +38,7 @@ function MemberForm({ row, onClose, onSaved }) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const set = (k) => (v) => setF((s) => ({ ...s, [k]: v }))
+  useEffect(() => { if (scope) setF((x) => ({ ...x, incharge: scope })) }, [scope]) // a login linked to an incharge always saves under that incharge
   const setContact = (i, k, v) => setF((s) => ({ ...s, additional_contacts: s.additional_contacts.map((c, j) => (j === i ? { ...c, [k]: v } : c)) }))
   const submit = async (e) => {
     e.preventDefault(); setError(''); setSaving(true)
@@ -73,7 +74,7 @@ function MemberForm({ row, onClose, onSaved }) {
           <Field label="PAN Number:">{txt('pan', 'ENTER PAN NUMBER', { maxLength: 10, onChange: (e) => set('pan')(e.target.value.toUpperCase()) })}</Field>
           <Field label="Aadhar Number:">{txt('aadhar', 'Enter Aadhar Number', { inputMode: 'numeric', maxLength: 12, onChange: (e) => set('aadhar')(e.target.value.replace(/\D/g, '')) })}</Field>
           <Field label="Mission Interest:">{txt('mission_interest', 'Enter Mission Interest')}</Field>
-          <Field label="Incharge:" required><Select value={f.incharge} onChange={set('incharge')} options={incharges} placeholder="Select Incharge" /></Field>
+          <Field label="Incharge:" required>{scope != null ? <input className={inputCls} value={scope} disabled readOnly /> : <Select value={f.incharge} onChange={set('incharge')} options={incharges} placeholder="Select Incharge" />}</Field>
           <Field label="Notes:" className="md:col-span-2"><textarea className={inputCls} rows={3} placeholder="Enter Notes" value={f.notes} onChange={(e) => set('notes')(e.target.value)} /></Field>
           <div className="mb-4"><CommunicateField value={f.communicate} onChange={set('communicate')} /></div>
           <div className="mb-4">
