@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { nav } from '../nav'
+import { call } from '../api'
 
 const base = 'flex items-center gap-3 px-6 py-2.5 text-sm text-slate-600 hover:text-brand dark:text-slate-300'
 
@@ -26,6 +27,8 @@ function Group({ item }) {
 
 export default function Sidebar({ open, onClose, collapsed }) {
   const { pathname } = useLocation()
+  const [master, setMaster] = useState(false)
+  useEffect(() => { call('/api/auth/me').then((d) => setMaster(!!d.user?.master)).catch(() => {}) }, [])
   useEffect(() => { onClose?.() }, [pathname]) // close the drawer after navigating
   return (
     <>
@@ -35,7 +38,7 @@ export default function Sidebar({ open, onClose, collapsed }) {
         <img src="/logo.png" alt="UGMS logo" className="w-11 h-11 rounded-full object-cover scale-[1.08] mr-3" /><span className="text-2xl font-bold text-brand tracking-tight">UGMS</span>
       </div>
       <nav className="py-3">
-        {nav.map((item) => item.children ? <Group key={item.label} item={item} /> : (
+        {nav.filter((i) => master || i.label !== 'Master Data').map((item) => item.children ? <Group key={item.label} item={item} /> : (
           <NavLink key={item.to} to={item.to} className={({ isActive }) => `${base} ${isActive ? '!text-brand font-medium' : ''}`}>
             <item.icon size={18} />{item.label}
           </NavLink>

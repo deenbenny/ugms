@@ -27,6 +27,11 @@ const DONATION_APPROVERS = (process.env.UGMS_DONATION_APPROVERS || 'ugmsfounderg
   .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
 const DONATION_DECISION = (req) => (req.method === 'PATCH' && /^\/donations\/\d+\/(approve|reject|disable)$/.test(req.path)) || (req.method === 'DELETE' && /^\/donations\/\d+$/.test(req.path))
 
+// Master Data can be viewed and changed by these users only (reads included). Override with UGMS_MASTER_EMAILS (comma separated).
+const MASTER_USERS = (process.env.UGMS_MASTER_EMAILS || 'ugmsfoundergs@gmail.com')
+  .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
+export const canMaster = (email) => MASTER_USERS.includes(String(email || '').trim().toLowerCase())
+
 const deny = (res, msg) => res.status(403).json({ error: msg })
 
 export const guard = async (req, res, next) => {
@@ -34,6 +39,7 @@ export const guard = async (req, res, next) => {
   req.user.role = role
   // Admins see everything. Everyone else only sees the families, members, donors and receipts of the incharge linked to their login ('' = none linked, sees nothing).
   req.scope = role === 'admin' ? null : ((await db.prepare('SELECT incharge FROM users WHERE id=?').get(req.user.sub))?.incharge || '')
+  if (/^\/master(\/|$)/.test(req.path) && !canMaster(req.user?.email)) return deny(res, 'Master Data is available to the founder account only.')
   if (DONATION_DECISION(req) && !DONATION_APPROVERS.includes(String(req.user?.email || '').trim().toLowerCase())) return deny(res, 'Only the founder account can approve, reject, disable or delete donation receipts.')
   if (role === 'admin' || req.method === 'GET' || req.method === 'HEAD') return next()
 
