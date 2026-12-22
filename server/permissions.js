@@ -43,7 +43,8 @@ export const canDelete = (email) => DELETE_USERS.includes(String(email || '').tr
 const DONOR_DELETE = (req) => req.method === 'DELETE' && /^\/(families|members)\/\d+$/.test(req.path)
 
 // Editing and deleting programs, sub programs, donations and deposits is limited to the same founder list (UGMS_DELETE_EMAILS).
-const FOUNDER_EDIT = (req) => (req.method === 'PUT' && /^\/(programs|sub-programs|donations)\/\d+$/.test(req.path))
+const FOUNDER_EDIT = (req) => (req.method === 'POST' && /^\/(programs|sub-programs)$/.test(req.path))
+  || (req.method === 'PUT' && /^\/(programs|sub-programs|donations)\/\d+$/.test(req.path))
   || (req.method === 'DELETE' && /^\/(programs|sub-programs|donations|deposits)\/\d+$/.test(req.path))
   || (req.method === 'PATCH' && /^\/(programs|sub-programs)\/\d+\/restore$/.test(req.path))
 

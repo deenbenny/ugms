@@ -50,7 +50,7 @@ export default function SubProgram() {
   return (
     <>
       <ListPage {...list} error={list.error || error} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={(n) => list.setSize(n)}
-        crumb="Program" title="Sub-Program" desc="SubProgram page which helps you to add/ update/ maintain the subprogram" addLabel="Add Sub Program" onAdd={() => setEditing('new')}
+        crumb="Program" title="Sub-Program" desc="SubProgram page which helps you to add/ update/ maintain the subprogram" addLabel={founder ? "Add Sub Program" : undefined} onAdd={() => setEditing('new')}
         searchOptions={[['name', 'Name'], ['description', 'Description'], ['incharge', 'Incharge']]} columnChooser={false}
         toolbarExtra={
           <label className="flex items-center gap-3 text-sm ml-4">Program:

@@ -42,7 +42,7 @@ export default function Program() {
   return (
     <>
       <ListPage {...list} error={list.error || error} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize}
-        crumb="Program" title="Program" desc="Program page which helps you to add/ update/ maintain the program" addLabel="Add Program" onAdd={() => setEditing('new')}
+        crumb="Program" title="Program" desc="Program page which helps you to add/ update/ maintain the program" addLabel={founder ? "Add Program" : undefined} onAdd={() => setEditing('new')}
         searchOptions={[['name', 'Name'], ['description', 'Description'], ['incharge', 'Incharge']]} columnChooser={false}
         rowClass={(r) => (r.active ? '' : 'bg-red-50 text-red-500 dark:bg-red-950/30')}
         columns={[{ key: 'name', label: 'Name' }, { key: 'description', label: 'Description' }, { key: 'incharge', label: 'Incharge' }]}
