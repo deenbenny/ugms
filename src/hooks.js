@@ -40,6 +40,11 @@ export function useCanDelete() {
   useEffect(() => { call('/api/auth/me').then((d) => setOk(!!d.user?.canDelete)).catch(() => {}) }, [])
   return ok
 }
+export function useCanApprove() {
+  const [ok, setOk] = useState(false)
+  useEffect(() => { call('/api/auth/me').then((d) => setOk(!!d.user?.canApprove)).catch(() => {}) }, [])
+  return ok
+}
 export function useLookups() {
   const [l, setL] = useState({ regions: [], incharges: [], donorTypes: [] })
   useEffect(() => { call('/api/lookups').then(setL).catch(() => {}) }, [])

@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { db } from './db.js'
 import { INCHARGES, FISCAL_YEARS } from './lookups.js'
-import { str, bad, paging, like, idParam, toPaise, asRupees } from './util.js'
+import { str, bad, paging, like, idParam, toPaise, asRupees, colFilters } from './util.js'
 
 const r = Router()
 const dupMsg = 'That record already exists.'
@@ -19,7 +19,9 @@ r.get('/programs/options', async (req, res) => res.json(await db.prepare('SELECT
 r.get('/programs', async (req, res) => {
   const { size, offset } = paging(req.query)
   const w = like({ name: 'name', description: 'description', incharge: 'incharge' }, req.query)
-  const where = w ? `WHERE ${w.sql}` : '', args = w ? [w.arg] : []
+  const conds = w ? [w.sql] : [], args = w ? [w.arg] : []
+  colFilters({ name: 'name', description: 'description', incharge: 'incharge', status: "CASE WHEN active=1 THEN 'Active' ELSE 'Deleted' END" }, req.query, conds, args)
+  const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c FROM programs ${where}`).get(...args)).c
   res.json({ total, rows: await db.prepare(`SELECT * FROM programs ${where} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...args, size, offset) })
 })
@@ -67,9 +69,10 @@ r.get('/sub-programs', async (req, res) => {
   const conds = [], args = []
   const w = like({ name: 's.name', description: 's.description', incharge: 's.incharge' }, req.query)
   if (w) { conds.push(w.sql); args.push(w.arg) }
+  colFilters({ name: 's.name', description: 's.description', incharge: 's.incharge', program_name: 'p.name', fiscal_year: 's.fiscal_year', budget_amount: '(s.budget_paise / 100.0)', status: "CASE WHEN s.active=1 THEN 'Active' ELSE 'Deleted' END" }, req.query, conds, args)
   if (Number(req.query.program_id) > 0) { conds.push('s.program_id = ?'); args.push(Number(req.query.program_id)) }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
-  const total = (await db.prepare(`SELECT COUNT(*) c FROM sub_programs s ${where}`).get(...args)).c
+  const total = (await db.prepare(`SELECT COUNT(*) c FROM sub_programs s JOIN programs p ON p.id = s.program_id ${where}`).get(...args)).c
   res.json({ total, rows: (await db.prepare(`${SP_SELECT} ${where} ORDER BY s.id DESC LIMIT ? OFFSET ?`).all(...args, size, offset)).map(spOut) })
 })
 r.post('/sub-programs', async (req, res) => {

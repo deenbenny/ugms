@@ -165,11 +165,13 @@ r.put('/families/:id', async (req, res) => {
 
 /* ---------- Members ---------- */
 const MEMBER_SELECT = 'SELECT m.*, f.name AS family_name FROM members m LEFT JOIN families f ON f.id = m.family_id'
+const MEMBER_COLS = { donor_number: 'm.donor_number', name: 'm.name', contact: 'm.contact', email: 'm.email', incharge: 'm.incharge', membership_date: 'm.membership_date', dob: 'm.dob', pan: 'm.pan', donor_type: 'm.donor_type', status: 'm.status', family_name: 'f.name', gender: 'm.gender', relationship: 'm.relationship', nationality: 'm.nationality', education: 'm.education', occupation: 'm.occupation', notes: 'm.notes' }
 r.get('/members', async (req, res) => {
   const { size, offset } = paging(req.query)
   const conds = [], args = []
   const w = like({ name: 'm.name', number: 'm.donor_number', phone: 'm.contact', family: 'f.name', incharge: 'm.incharge' }, req.query)
   if (w) { conds.push(w.sql); args.push(w.arg) }
+  colFilters(MEMBER_COLS, req.query, conds, args)
   scoped(req, 'm.incharge', conds, args)
   if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.from || '')) { conds.push('m.membership_date >= ?'); args.push(req.query.from) }
   if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.to || '')) { conds.push('m.membership_date <= ?'); args.push(req.query.to) }
@@ -236,10 +238,12 @@ r.delete('/families/:id', async (req, res) => {
 })
 
 /* ---------- Organizations ---------- */
+const ORG_COLS = { name: 'name', donor_number: 'donor_number', contact: 'contact', email: 'email', website: 'website', incharge: 'incharge', membership_date: 'membership_date', address: 'address', pan: 'pan', city: 'city', created_by: 'created_by', donor_type: 'donor_type', region: 'region' }
 r.get('/organizations', async (req, res) => {
   const { size, offset } = paging(req.query)
   const w = like({ name: 'name', number: 'donor_number', phone: 'contact' }, req.query)
   const conds = w ? [w.sql] : [], args = w ? [w.arg] : []
+  colFilters(ORG_COLS, req.query, conds, args)
   scoped(req, 'incharge', conds, args)
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c FROM organizations ${where}`).get(...args)).c

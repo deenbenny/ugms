@@ -3,11 +3,11 @@ import { useNavigate } from 'react-router-dom'
 import { Pencil, Check, Ellipsis, Share2, Mail, Download } from 'lucide-react'
 import { receiptBlob } from '../../receiptImage'
 import { call, openFile } from '../../api'
-import { useList, useCanDelete } from '../../hooks'
+import { useList, useCanDelete, useCanApprove } from '../../hooks'
 import { ListPage, RoundBtn, Modal, Field, inputCls, fmtDash, inr } from '../../components/ui'
 import { useUsers } from '../../components/ui2'
 
-export function FilterModal({ title, statusLabel, value, onApply, onClose }) {
+export function FilterModal({ title, statusLabel, value, onApply, onClose, statuses = ['Pending', 'Approved'] }) {
   const users = useUsers()
   const [v, setV] = useState(value)
   return (
@@ -17,7 +17,7 @@ export function FilterModal({ title, statusLabel, value, onApply, onClose }) {
           <Field label="From Date:"><input type="date" className={inputCls} value={v.from} onChange={(e) => setV({ ...v, from: e.target.value })} /></Field>
           <Field label="To Date:"><input type="date" className={inputCls} value={v.to} onChange={(e) => setV({ ...v, to: e.target.value })} /></Field>
           <Field label={statusLabel}>
-            <select className={inputCls} value={v.status} onChange={(e) => setV({ ...v, status: e.target.value })}><option value="">All</option><option>Pending</option><option>Approved</option></select>
+            <select className={inputCls} value={v.status} onChange={(e) => setV({ ...v, status: e.target.value })}><option value="">All</option>{statuses.map((s) => <option key={s}>{s}</option>)}</select>
           </Field>
           <Field label="User:">
             <select className={inputCls} value={v.user} onChange={(e) => setV({ ...v, user: e.target.value })}><option value="">Select User</option>{users.map((u) => <option key={u}>{u}</option>)}</select>
@@ -34,7 +34,7 @@ export function FilterModal({ title, statusLabel, value, onApply, onClose }) {
 }
 
 export const StatusPill = ({ status }) => (
-  <span className={`text-xs font-semibold rounded px-2 py-1 ${status === 'Approved' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>{status}</span>
+  <span className={`text-xs font-semibold rounded px-2 py-1 ${status === 'Approved' ? 'bg-emerald-50 text-emerald-600' : status === 'Rejected' ? 'bg-red-50 text-red-600' : status === 'Disabled' ? 'bg-slate-100 text-slate-500' : 'bg-amber-50 text-amber-600'}`}>{status}</span>
 )
 
 function ShareBar({ d, setErr }) {
@@ -95,7 +95,7 @@ function Details({ id, onClose }) {
   )
 }
 
-function MoreMenu({ row, onDelete, onView, canDelete }) {
+function MoreMenu({ row, onDelete, onView, canDelete, canApprove, onReject, onDisable }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
@@ -108,6 +108,8 @@ function MoreMenu({ row, onDelete, onView, canDelete }) {
       {open && (
         <div className="absolute right-0 mt-1 w-40 bg-white dark:bg-slate-800 shadow-lg border border-slate-200 dark:border-slate-700 rounded z-20 py-1 text-sm">
           <button className="w-full text-left px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-700" onClick={() => { setOpen(false); onView() }}>View details</button>
+          {canApprove && row.status === 'Pending' && <button className="w-full text-left px-4 py-2 text-red-600 hover:bg-slate-50 dark:hover:bg-slate-700" onClick={() => { setOpen(false); onReject() }}>Reject</button>}
+          {canApprove && row.status === 'Approved' && <button className="w-full text-left px-4 py-2 text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700" onClick={() => { setOpen(false); onDisable() }}>Disable</button>}
           {canDelete && row.status === 'Pending' && <button className="w-full text-left px-4 py-2 text-red-600 hover:bg-slate-50 dark:hover:bg-slate-700" onClick={() => { setOpen(false); onDelete() }}>Delete</button>}
         </div>
       )}
@@ -117,6 +119,7 @@ function MoreMenu({ row, onDelete, onView, canDelete }) {
 
 export default function Donation() {
   const founder = useCanDelete()
+  const approver = useCanApprove()
   const nav = useNavigate()
   const [filter, setFilter] = useState({ from: '', to: '', status: '', user: '' })
   const [showFilter, setShowFilter] = useState(false)
@@ -127,7 +130,7 @@ export default function Donation() {
   const act = async (fn) => { setError(''); try { await fn(); list.reload() } catch (e) { setError(e.message) } }
   return (
     <>
-      <ListPage {...list} error={list.error || error} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize} onSort={list.setSort}
+      <ListPage {...list} columnFilters={list.filters} onColumnFilter={list.setColumnFilter} error={list.error || error} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize} onSort={list.setSort}
         crumb="Receipt" title="Donation" desc="Donation list which helps you to add/ update/ maintain the donation" addLabel="Add Donation" onAdd={() => nav('/receipt/donation/add')}
         onFilter={() => setShowFilter(true)} filterActive={Object.keys(active).length > 0} placeholder={`Search by ${list.field === 'receipt' ? 'receipt number' : list.field}`}
         searchOptions={[['receipt', 'Receipt Number'], ['donor', 'Donor'], ['organization', 'Organization']]}
@@ -144,15 +147,17 @@ export default function Donation() {
           { key: 'status', label: 'Status', render: (r) => <StatusPill status={r.status} /> },
           { key: 'region', label: 'Region', default: false },
           { key: 'notes', label: 'Notes', default: false },
+          { key: 'incharge', label: 'Incharge', default: false, render: (r) => (r.lay_leader ? `${r.incharge}_LL_${r.lay_leader}` : r.incharge) },
+          { key: 'reference_no', label: 'Cheque/DD No', default: false },
         ]}
         actions={(row) => (
           <>
             {founder && <RoundBtn tone="indigo" label="Edit" onClick={() => row.status === 'Pending' && nav(`/receipt/donation/${row.id}/edit`)}><Pencil size={14} className={row.status === 'Pending' ? '' : 'opacity-40'} /></RoundBtn>}
-            <RoundBtn tone="green" label="Approve" onClick={() => row.status === 'Pending' && window.confirm(`Approve receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}/approve`, 'PATCH'))}><Check size={14} className={row.status === 'Pending' ? '' : 'opacity-40'} /></RoundBtn>
-            <MoreMenu canDelete={founder} row={row} onView={() => setViewing(row.id)} onDelete={() => window.confirm(`Delete receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}`, 'DELETE'))} />
+            {approver && <RoundBtn tone="green" label="Approve" onClick={() => ['Pending', 'Disabled'].includes(row.status) && window.confirm(`Approve receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}/approve`, 'PATCH'))}><Check size={14} className={['Pending', 'Disabled'].includes(row.status) ? '' : 'opacity-40'} /></RoundBtn>}
+            <MoreMenu canDelete={founder} canApprove={approver} onReject={() => window.confirm(`Reject receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}/reject`, 'PATCH'))} onDisable={() => window.confirm(`Disable receipt ${row.receipt_number}? It will no longer count in totals.`) && act(() => call(`/api/donations/${row.id}/disable`, 'PATCH'))} row={row} onView={() => setViewing(row.id)} onDelete={() => window.confirm(`Delete receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}`, 'DELETE'))} />
           </>
         )} />
-      {showFilter && <FilterModal title="Filter Donation" statusLabel="Donation Status:" value={filter} onClose={() => setShowFilter(false)} onApply={(v) => { setFilter(v); list.setPage(1); setShowFilter(false) }} />}
+      {showFilter && <FilterModal statuses={['Pending', 'Approved', 'Rejected', 'Disabled']} title="Filter Donation" statusLabel="Donation Status:" value={filter} onClose={() => setShowFilter(false)} onApply={(v) => { setFilter(v); list.setPage(1); setShowFilter(false) }} />}
       {viewing && <Details id={viewing} onClose={() => setViewing(null)} />}
     </>
   )

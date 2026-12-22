@@ -2,7 +2,7 @@ import express, { Router } from 'express'
 import path from 'node:path'
 import { db, NOW } from './db.js'
 import { INCHARGES, REFERENCE_REQUIRED, ACCOUNTS, paymentTypes, layLeaders } from './lookups.js'
-import { str, bad, paging, like, orderBy, idParam, isDate, today, toPaise, asRupees, scoped, scopeIncharge, inScope } from './util.js'
+import { str, bad, paging, like, orderBy, idParam, isDate, today, toPaise, asRupees, scoped, scopeIncharge, inScope, colFilters } from './util.js'
 import { saveUpload, uploadExists, readUpload, FILE_RE, MIME } from './files.js'
 
 const r = Router()
@@ -27,6 +27,9 @@ r.get('/uploads/:file', async (req, res) => {
 const DON_FROM = `FROM donations d LEFT JOIN members m ON m.id=d.member_id LEFT JOIN families f ON f.id=m.family_id LEFT JOIN organizations o ON o.id=d.organization_id`
 const DON_COLS = `d.*, COALESCE(m.name, o.name) AS donor_name, COALESCE(f.region, o.region) AS region, CASE WHEN d.member_id IS NOT NULL THEN 'Member' ELSE 'Organization' END AS source,
   (SELECT STRING_AGG(sp.name, ', ') FROM donation_lines l JOIN sub_programs sp ON sp.id=l.sub_program_id WHERE l.donation_id=d.id) AS sub_programs`
+const DON_FILTERS = { receipt_number: 'd.receipt_number', donation_date: 'd.donation_date', donor_name: 'COALESCE(m.name, o.name)', sub_programs: '(SELECT STRING_AGG(sp.name, \', \') FROM donation_lines l JOIN sub_programs sp ON sp.id=l.sub_program_id WHERE l.donation_id=d.id)',
+  collection_box: "CASE WHEN d.collection_box=1 THEN 'Yes' ELSE 'No' END", payment_type: 'd.payment_type', cheque_date: 'd.cheque_date', created_by: 'd.created_by', amount: '(d.amount_paise / 100.0)', status: 'd.status',
+  region: 'COALESCE(f.region, o.region)', notes: 'd.notes', incharge: 'd.incharge', reference_no: 'd.reference_no' }
 const donOut = (x) => ({ ...x, amount: asRupees(x.amount_paise), collection_box: !!x.collection_box })
 
 export async function parseDonation(b) {
@@ -107,9 +110,10 @@ r.get('/donations', async (req, res) => {
   const conds = [], args = []
   const w = like({ receipt: 'd.receipt_number', donor: 'm.name', organization: 'o.name' }, req.query)
   if (w) { conds.push(w.sql); args.push(w.arg) }
+  colFilters(DON_FILTERS, req.query, conds, args)
   if (isDate(req.query.from)) { conds.push('d.donation_date >= ?'); args.push(req.query.from) }
   if (isDate(req.query.to)) { conds.push('d.donation_date <= ?'); args.push(req.query.to) }
-  if (['Pending', 'Approved'].includes(req.query.status)) { conds.push('d.status = ?'); args.push(req.query.status) }
+  if (['Pending', 'Approved', 'Rejected', 'Disabled'].includes(req.query.status)) { conds.push('d.status = ?'); args.push(req.query.status) }
   if (str(req.query.user)) { conds.push('d.created_by = ?'); args.push(str(req.query.user)) }
   scoped(req, 'd.incharge', conds, args)
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
@@ -156,8 +160,20 @@ r.put('/donations/:id', async (req, res) => {
 })
 r.patch('/donations/:id/approve', async (req, res) => {
   const n = idParam(req, res); if (n === null) return
-  const i = await db.prepare(`UPDATE donations SET status='Approved', approved_by=?, approved_at=${NOW} WHERE id=? AND status='Pending'`).run(req.user.email, n)
-  i.changes ? res.json({ ok: true }) : bad(res, 'Only pending donations can be approved.', 409)
+  // A disabled receipt can be approved again.
+  const i = await db.prepare(`UPDATE donations SET status='Approved', approved_by=?, approved_at=${NOW} WHERE id=? AND status IN ('Pending','Disabled')`).run(req.user.email, n)
+  i.changes ? res.json({ ok: true }) : bad(res, 'Only pending or disabled donations can be approved.', 409)
+})
+r.patch('/donations/:id/reject', async (req, res) => {
+  const n = idParam(req, res); if (n === null) return
+  const i = await db.prepare("UPDATE donations SET status='Rejected' WHERE id=? AND status='Pending'").run(n)
+  i.changes ? res.json({ ok: true }) : bad(res, 'Only pending donations can be rejected.', 409)
+})
+r.patch('/donations/:id/disable', async (req, res) => {
+  const n = idParam(req, res); if (n === null) return
+  if (await db.prepare('SELECT 1 FROM deposit_items WHERE donation_id=?').get(n)) return bad(res, 'This receipt is part of a deposit. Delete the deposit first.', 409)
+  const i = await db.prepare("UPDATE donations SET status='Disabled' WHERE id=? AND status='Approved'").run(n)
+  i.changes ? res.json({ ok: true }) : bad(res, 'Only approved donations can be disabled.', 409)
 })
 r.delete('/donations/:id', async (req, res) => {
   const n = idParam(req, res); if (n === null) return
@@ -174,6 +190,7 @@ r.get('/deposits', async (req, res) => {
   const amt = Number(req.query.q)
   if (req.query.field === 'amount' && str(req.query.q)) { conds.push('dp.amount_paise = ?'); args.push(Math.round(amt * 100) || -1) }
   else { const w = like({ number: 'dp.deposit_number', bank: 'dp.bank' }, req.query); if (w) { conds.push(w.sql); args.push(w.arg) } }
+  colFilters({ deposit_number: 'dp.deposit_number', deposit_date: 'dp.deposit_date', reference: 'dp.reference', account_name: 'dp.account_name', bank: 'dp.bank', payment_type: 'dp.payment_type', user: 'dp.created_by', amount: '(dp.amount_paise / 100.0)', status: 'dp.status', description: 'dp.description' }, req.query, conds, args)
   if (isDate(req.query.from)) { conds.push('dp.deposit_date >= ?'); args.push(req.query.from) }
   if (isDate(req.query.to)) { conds.push('dp.deposit_date <= ?'); args.push(req.query.to) }
   if (['Pending', 'Approved'].includes(req.query.status)) { conds.push('dp.status = ?'); args.push(req.query.status) }

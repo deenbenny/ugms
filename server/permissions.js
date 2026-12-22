@@ -25,6 +25,7 @@ const ADMIN_ONLY = /^\/(master|programs|sub-programs)(\/|$)/
 // Override with UGMS_DONATION_APPROVERS (comma separated).
 const DONATION_APPROVERS = (process.env.UGMS_DONATION_APPROVERS || 'ugmsfoundergs@gmail.com')
   .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
+export const canApprove = (email) => DONATION_APPROVERS.includes(String(email || '').trim().toLowerCase())
 const DONATION_DECISION = (req) => (req.method === 'PATCH' && /^\/donations\/\d+\/(approve|reject|disable)$/.test(req.path)) || (req.method === 'DELETE' && /^\/donations\/\d+$/.test(req.path))
 
 // Master Data can be viewed and changed by these users only (reads included). Override with UGMS_MASTER_EMAILS (comma separated).

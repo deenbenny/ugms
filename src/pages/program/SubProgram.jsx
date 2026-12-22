@@ -49,9 +49,9 @@ export default function SubProgram() {
   }
   return (
     <>
-      <ListPage {...list} error={list.error || error} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={(n) => list.setSize(n)}
+      <ListPage {...list} columnFilters={list.filters} onColumnFilter={list.setColumnFilter} error={list.error || error} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={(n) => list.setSize(n)}
         crumb="Program" title="Sub-Program" desc="SubProgram page which helps you to add/ update/ maintain the subprogram" addLabel={founder ? "Add Sub Program" : undefined} onAdd={() => setEditing('new')}
-        searchOptions={[['name', 'Name'], ['description', 'Description'], ['incharge', 'Incharge']]} columnChooser={false}
+        searchOptions={[['name', 'Name'], ['description', 'Description'], ['incharge', 'Incharge']]} columnChooser
         toolbarExtra={
           <label className="flex items-center gap-3 text-sm ml-4">Program:
             <select value={programId} onChange={(e) => { setProgramId(e.target.value); list.setPage(1) }} className="border border-slate-200 dark:border-slate-600 rounded px-3 py-2.5 bg-transparent min-w-[11rem]">
@@ -64,6 +64,7 @@ export default function SubProgram() {
         columns={[
           { key: 'name', label: 'Name' }, { key: 'description', label: 'Description' }, { key: 'incharge', label: 'Incharge' },
           { key: 'program_name', label: 'Program' }, { key: 'fiscal_year', label: 'Fiscal Year' }, { key: 'budget_amount', label: 'Budget Amount', render: (r) => inr(r.budget_amount) },
+          { key: 'status', label: 'Status', default: false, render: (r) => (r.active ? 'Active' : 'Deleted') },
         ]}
         actions={(row) => (
           founder ? <>

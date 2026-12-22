@@ -41,11 +41,11 @@ export default function Program() {
   }
   return (
     <>
-      <ListPage {...list} error={list.error || error} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize}
+      <ListPage {...list} columnFilters={list.filters} onColumnFilter={list.setColumnFilter} error={list.error || error} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize}
         crumb="Program" title="Program" desc="Program page which helps you to add/ update/ maintain the program" addLabel={founder ? "Add Program" : undefined} onAdd={() => setEditing('new')}
-        searchOptions={[['name', 'Name'], ['description', 'Description'], ['incharge', 'Incharge']]} columnChooser={false}
+        searchOptions={[['name', 'Name'], ['description', 'Description'], ['incharge', 'Incharge']]} columnChooser
         rowClass={(r) => (r.active ? '' : 'bg-red-50 text-red-500 dark:bg-red-950/30')}
-        columns={[{ key: 'name', label: 'Name' }, { key: 'description', label: 'Description' }, { key: 'incharge', label: 'Incharge' }]}
+        columns={[{ key: 'name', label: 'Name' }, { key: 'description', label: 'Description' }, { key: 'incharge', label: 'Incharge' }, { key: 'status', label: 'Status', default: false, render: (r) => (r.active ? 'Active' : 'Deleted') }]}
         actions={(row) => (
           founder ? <>
             <RoundBtn tone="indigo" label="Edit" onClick={() => row.active && setEditing(row)}><Pencil size={14} /></RoundBtn>

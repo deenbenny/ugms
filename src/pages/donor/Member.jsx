@@ -170,7 +170,7 @@ export default function Member() {
   const list = useList('/api/members', 'name', active)
   return (
     <>
-      <ListPage {...list} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize} onSort={list.setSort}
+      <ListPage {...list} columnFilters={list.filters} onColumnFilter={list.setColumnFilter} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize} onSort={list.setSort}
         title="Family Member" desc="Family Member which helps you to add/ update/ maintain the family" addLabel="Add Family Member" onAdd={() => setEditing('new')}
         onFilter={() => setShowFilter(true)} filterActive={Object.keys(active).length > 0}
         searchOptions={[['name', 'Name'], ['number', 'Donor Number'], ['phone', 'Phone Number'], ['family', 'Family'], ['incharge', 'Incharge']]}
@@ -185,6 +185,13 @@ export default function Member() {
           { key: 'pan', label: 'PAN No', default: false },
           { key: 'donor_type', label: 'Donor Type', default: false },
           { key: 'status', label: 'Status', default: false },
+          { key: 'family_name', label: 'Family', default: false },
+          { key: 'gender', label: 'Gender', default: false },
+          { key: 'relationship', label: 'Relationship', default: false },
+          { key: 'nationality', label: 'Donor Nationality', default: false },
+          { key: 'education', label: 'Education', default: false },
+          { key: 'occupation', label: 'Occupation', default: false },
+          { key: 'notes', label: 'Notes', default: false },
         ]}
         actions={(row) => (
           <>
