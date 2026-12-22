@@ -65,7 +65,19 @@ export default function Family() {
           { key: 'name', label: 'Family Name' },
           { key: 'region', label: 'Family Region' },
           { key: 'nationality', label: 'Donor Nationality' },
+          { key: 'contact', label: 'Contact', default: false, render: (r) => (r.contact ? `+91-${r.contact}` : '') },
+          { key: 'incharge', label: 'Incharge', default: false, render: (r) => (r.lay_leader ? `${r.incharge}_LL_${r.lay_leader}` : r.incharge) },
+          { key: 'address1', label: 'Address1', default: false },
+          { key: 'address2', label: 'Address2', default: false },
+          { key: 'address3', label: 'Address3', default: false },
+          { key: 'city', label: 'City', default: false },
+          { key: 'state', label: 'State', default: false },
+          { key: 'country', label: 'Country', default: false },
+          { key: 'pin_code', label: 'PIN Code', default: false },
+          { key: 'donor_source', label: 'Donor Source', default: false },
+          { key: 'notes', label: 'Notes', default: false },
         ]}
+        columnChooser
         actions={(row) => (
           <>
             <RoundBtn tone="pink" label="Folder"><Folder size={14} /></RoundBtn>

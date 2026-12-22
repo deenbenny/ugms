@@ -162,7 +162,7 @@ export function ListPage({ title, desc, crumb = 'Donor', searchOptions, placehol
                   <div className="absolute right-0 mt-2 w-52 bg-white dark:bg-slate-800 shadow-lg border border-slate-200 dark:border-slate-700 rounded z-20 py-2 max-h-80 overflow-y-auto">
                     {columns.map((c) => (
                       <label key={c.key} className="flex items-center gap-3 px-4 py-1.5 text-sm cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700">
-                        <input type="checkbox" checked={visible.has(c.key)} onChange={() => setVisible((v) => { const n = new Set(v); n.has(c.key) ? n.delete(c.key) : n.add(c.key); return n })} />{c.label}
+                        <input type="checkbox" checked={visible.has(c.key)} onChange={() => { if (visible.has(c.key)) onColumnFilter?.(c.key, ''); setVisible((v) => { const n = new Set(v); n.has(c.key) ? n.delete(c.key) : n.add(c.key); return n }) }} />{c.label}
                       </label>
                     ))}
                   </div>

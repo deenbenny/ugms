@@ -88,15 +88,16 @@ r.get('/families/options', async (req, res) => {
   const conds = [], args = []; scoped(req, 'incharge', conds, args)
   res.json(await db.prepare(`SELECT id, name FROM families ${conds.length ? `WHERE ${conds.join(' AND ')}` : ''} ORDER BY name`).all(...args))
 })
+const FAMILY_COLS = { family_number: 'family_number', name: 'name', region: 'region', nationality: 'nationality', contact: 'contact', incharge: 'incharge', address1: 'address1', address2: 'address2', address3: 'address3', city: 'city', state: 'state', country: 'country', pin_code: 'pin_code', donor_source: 'donor_source', notes: 'notes' }
 r.get('/families', async (req, res) => {
   const { size, offset } = paging(req.query)
   const w = like({ name: 'name', number: 'family_number', phone: 'contact' }, req.query)
   const conds = w ? [w.sql] : [], args = w ? [w.arg] : []
-  colFilters({ family_number: 'family_number', name: 'name', region: 'region', nationality: 'nationality' }, req.query, conds, args)
+  colFilters(FAMILY_COLS, req.query, conds, args)
   scoped(req, 'incharge', conds, args)
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c FROM families ${where}`).get(...args)).c
-  const sortBy = orderBy(req.query, { family_number: 'family_number', name: 'lower(name)', region: 'lower(region)', nationality: 'lower(nationality)' }, 'id DESC', 'id DESC')
+  const sortBy = orderBy(req.query, Object.fromEntries(Object.entries(FAMILY_COLS).map(([k, c]) => [k, k === 'family_number' ? c : `lower(${c})`])), 'id DESC', 'id DESC')
   const rows = await db.prepare(`SELECT * FROM families ${where} ORDER BY ${sortBy} LIMIT ? OFFSET ?`).all(...args, size, offset)
   res.json({ rows, total })
 })
