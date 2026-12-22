@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Pencil, Check, Ellipsis, Share2, Mail, Download } from 'lucide-react'
+import { Pencil, Check, X, Ban, Ellipsis, Share2, Mail, Download } from 'lucide-react'
 import { receiptBlob } from '../../receiptImage'
 import { call, openFile } from '../../api'
 import { useList, useCanDelete, useCanApprove } from '../../hooks'
@@ -95,7 +95,7 @@ function Details({ id, onClose }) {
   )
 }
 
-function MoreMenu({ row, onDelete, onView, canDelete, canApprove, onReject, onDisable }) {
+function MoreMenu({ row, onDelete, onView, canDelete }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
@@ -108,8 +108,6 @@ function MoreMenu({ row, onDelete, onView, canDelete, canApprove, onReject, onDi
       {open && (
         <div className="absolute right-0 mt-1 w-40 bg-white dark:bg-slate-800 shadow-lg border border-slate-200 dark:border-slate-700 rounded z-20 py-1 text-sm">
           <button className="w-full text-left px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-700" onClick={() => { setOpen(false); onView() }}>View details</button>
-          {canApprove && row.status === 'Pending' && <button className="w-full text-left px-4 py-2 text-red-600 hover:bg-slate-50 dark:hover:bg-slate-700" onClick={() => { setOpen(false); onReject() }}>Reject</button>}
-          {canApprove && row.status === 'Approved' && <button className="w-full text-left px-4 py-2 text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700" onClick={() => { setOpen(false); onDisable() }}>Disable</button>}
           {canDelete && row.status === 'Pending' && <button className="w-full text-left px-4 py-2 text-red-600 hover:bg-slate-50 dark:hover:bg-slate-700" onClick={() => { setOpen(false); onDelete() }}>Delete</button>}
         </div>
       )}
@@ -154,7 +152,9 @@ export default function Donation() {
           <>
             {founder && <RoundBtn tone="indigo" label="Edit" onClick={() => row.status === 'Pending' && nav(`/receipt/donation/${row.id}/edit`)}><Pencil size={14} className={row.status === 'Pending' ? '' : 'opacity-40'} /></RoundBtn>}
             {approver && <RoundBtn tone="green" label="Approve" onClick={() => ['Pending', 'Disabled'].includes(row.status) && window.confirm(`Approve receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}/approve`, 'PATCH'))}><Check size={14} className={['Pending', 'Disabled'].includes(row.status) ? '' : 'opacity-40'} /></RoundBtn>}
-            <MoreMenu canDelete={founder} canApprove={approver} onReject={() => window.confirm(`Reject receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}/reject`, 'PATCH'))} onDisable={() => window.confirm(`Disable receipt ${row.receipt_number}? It will no longer count in totals.`) && act(() => call(`/api/donations/${row.id}/disable`, 'PATCH'))} row={row} onView={() => setViewing(row.id)} onDelete={() => window.confirm(`Delete receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}`, 'DELETE'))} />
+            {approver && <RoundBtn tone="red" label="Reject" onClick={() => row.status === 'Pending' && window.confirm(`Reject receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}/reject`, 'PATCH'))}><X size={14} className={row.status === 'Pending' ? '' : 'opacity-40'} /></RoundBtn>}
+            {approver && <RoundBtn tone="slate" label="Disable" onClick={() => row.status === 'Approved' && window.confirm(`Disable receipt ${row.receipt_number}? It will no longer count in totals.`) && act(() => call(`/api/donations/${row.id}/disable`, 'PATCH'))}><Ban size={14} className={row.status === 'Approved' ? '' : 'opacity-40'} /></RoundBtn>}
+            <MoreMenu canDelete={founder} row={row} onView={() => setViewing(row.id)} onDelete={() => window.confirm(`Delete receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}`, 'DELETE'))} />
           </>
         )} />
       {showFilter && <FilterModal statuses={['Pending', 'Approved', 'Rejected', 'Disabled']} title="Filter Donation" statusLabel="Donation Status:" value={filter} onClose={() => setShowFilter(false)} onApply={(v) => { setFilter(v); list.setPage(1); setShowFilter(false) }} />}
