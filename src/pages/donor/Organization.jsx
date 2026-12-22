@@ -1,15 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Pencil, Info } from 'lucide-react'
 import { call } from '../../api'
 import { useList, useLookups } from '../../hooks'
 import { ListPage, RoundBtn, Modal, Field, inputCls, Select, PhoneField, FormFooter, fmtDate } from '../../components/ui'
 
 function OrgForm({ row, onClose, onSaved }) {
-  const { regions, incharges, donorTypes } = useLookups()
+  const { scope, regions, incharges, donorTypes } = useLookups()
   const [f, setF] = useState({ name: row?.name || '', incharge: row?.incharge || '', region: row?.region || '', donor_type: row?.donor_type || '', contact: row?.contact || '', no_mobile: !!row?.no_mobile, pan: row?.pan || '' })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const set = (k) => (v) => setF((s) => ({ ...s, [k]: v }))
+  useEffect(() => { if (scope) setF((x) => ({ ...x, incharge: scope })) }, [scope]) // a login linked to an incharge always saves under that incharge
   const submit = async (e) => {
     e.preventDefault(); setError(''); setSaving(true)
     try { await (row ? call(`/api/organizations/${row.id}`, 'PUT', f) : call('/api/organizations', 'POST', f)); onSaved() }
@@ -25,7 +26,7 @@ function OrgForm({ row, onClose, onSaved }) {
             <PhoneField contact={f.contact} noMobile={f.no_mobile} onContact={set('contact')} onNoMobile={set('no_mobile')} />
           </div>
           <div>
-            <Field label="Incharge:" required><Select value={f.incharge} onChange={set('incharge')} options={incharges} placeholder="Select Incharge" /></Field>
+            <Field label="Incharge:" required>{scope != null ? <input className={inputCls} value={scope} disabled readOnly /> : <Select value={f.incharge} onChange={set('incharge')} options={incharges} placeholder="Select Incharge" />}</Field>
             <Field label="Donor Type:" required><Select value={f.donor_type} onChange={set('donor_type')} options={donorTypes} placeholder="Select Donor Type" /></Field>
             <Field label="PAN Number:"><input className={inputCls} placeholder="Enter PAN Number" maxLength={10} value={f.pan} onChange={(e) => set('pan')(e.target.value.toUpperCase())} /></Field>
           </div>

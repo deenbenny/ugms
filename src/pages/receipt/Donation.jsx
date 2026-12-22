@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Pencil, Check, Ellipsis, Share2, Mail, Download } from 'lucide-react'
 import { receiptBlob } from '../../receiptImage'
 import { call, openFile } from '../../api'
-import { useList } from '../../hooks'
+import { useList, useCanDelete } from '../../hooks'
 import { ListPage, RoundBtn, Modal, Field, inputCls, fmtDash, inr } from '../../components/ui'
 import { useUsers } from '../../components/ui2'
 
@@ -95,7 +95,7 @@ function Details({ id, onClose }) {
   )
 }
 
-function MoreMenu({ row, onDelete, onView }) {
+function MoreMenu({ row, onDelete, onView, canDelete }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
@@ -108,7 +108,7 @@ function MoreMenu({ row, onDelete, onView }) {
       {open && (
         <div className="absolute right-0 mt-1 w-40 bg-white dark:bg-slate-800 shadow-lg border border-slate-200 dark:border-slate-700 rounded z-20 py-1 text-sm">
           <button className="w-full text-left px-4 py-2 hover:bg-slate-50 dark:hover:bg-slate-700" onClick={() => { setOpen(false); onView() }}>View details</button>
-          {row.status === 'Pending' && <button className="w-full text-left px-4 py-2 text-red-600 hover:bg-slate-50 dark:hover:bg-slate-700" onClick={() => { setOpen(false); onDelete() }}>Delete</button>}
+          {canDelete && row.status === 'Pending' && <button className="w-full text-left px-4 py-2 text-red-600 hover:bg-slate-50 dark:hover:bg-slate-700" onClick={() => { setOpen(false); onDelete() }}>Delete</button>}
         </div>
       )}
     </div>
@@ -116,6 +116,7 @@ function MoreMenu({ row, onDelete, onView }) {
 }
 
 export default function Donation() {
+  const founder = useCanDelete()
   const nav = useNavigate()
   const [filter, setFilter] = useState({ from: '', to: '', status: '', user: '' })
   const [showFilter, setShowFilter] = useState(false)
@@ -146,9 +147,9 @@ export default function Donation() {
         ]}
         actions={(row) => (
           <>
-            <RoundBtn tone="indigo" label="Edit" onClick={() => row.status === 'Pending' && nav(`/receipt/donation/${row.id}/edit`)}><Pencil size={14} className={row.status === 'Pending' ? '' : 'opacity-40'} /></RoundBtn>
+            {founder && <RoundBtn tone="indigo" label="Edit" onClick={() => row.status === 'Pending' && nav(`/receipt/donation/${row.id}/edit`)}><Pencil size={14} className={row.status === 'Pending' ? '' : 'opacity-40'} /></RoundBtn>}
             <RoundBtn tone="green" label="Approve" onClick={() => row.status === 'Pending' && window.confirm(`Approve receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}/approve`, 'PATCH'))}><Check size={14} className={row.status === 'Pending' ? '' : 'opacity-40'} /></RoundBtn>
-            <MoreMenu row={row} onView={() => setViewing(row.id)} onDelete={() => window.confirm(`Delete receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}`, 'DELETE'))} />
+            <MoreMenu canDelete={founder} row={row} onView={() => setViewing(row.id)} onDelete={() => window.confirm(`Delete receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}`, 'DELETE'))} />
           </>
         )} />
       {showFilter && <FilterModal title="Filter Donation" statusLabel="Donation Status:" value={filter} onClose={() => setShowFilter(false)} onApply={(v) => { setFilter(v); list.setPage(1); setShowFilter(false) }} />}

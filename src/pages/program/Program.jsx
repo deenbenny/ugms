@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Pencil, Trash2, Check } from 'lucide-react'
 import { call } from '../../api'
-import { useList, useLookups } from '../../hooks'
+import { useList, useLookups, useCanDelete } from '../../hooks'
 import { ListPage, RoundBtn, Modal, Field, inputCls, Select, FormFooter } from '../../components/ui'
 
 function ProgramForm({ row, onClose, onSaved }) {
@@ -30,6 +30,7 @@ function ProgramForm({ row, onClose, onSaved }) {
 }
 
 export default function Program() {
+  const founder = useCanDelete()
   const list = useList('/api/programs', 'name')
   const [editing, setEditing] = useState(null)
   const [error, setError] = useState('')
@@ -46,11 +47,11 @@ export default function Program() {
         rowClass={(r) => (r.active ? '' : 'bg-red-50 text-red-500 dark:bg-red-950/30')}
         columns={[{ key: 'name', label: 'Name' }, { key: 'description', label: 'Description' }, { key: 'incharge', label: 'Incharge' }]}
         actions={(row) => (
-          <>
+          founder ? <>
             <RoundBtn tone="indigo" label="Edit" onClick={() => row.active && setEditing(row)}><Pencil size={14} /></RoundBtn>
             {row.active ? <button title="Delete" aria-label="Delete" onClick={() => toggle(row)} className="w-8 h-8 rounded-full flex items-center justify-center bg-red-50 text-red-500"><Trash2 size={14} /></button>
               : <RoundBtn tone="green" label="Restore" onClick={() => toggle(row)}><Check size={14} /></RoundBtn>}
-          </>
+          </> : null
         )} />
       {editing && <ProgramForm row={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); list.reload() }} />}
     </>

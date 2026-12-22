@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Pencil, Trash2, Check } from 'lucide-react'
 import { call } from '../../api'
-import { useList, useLookups } from '../../hooks'
+import { useList, useLookups, useCanDelete } from '../../hooks'
 import { ListPage, RoundBtn, Modal, Field, inputCls, Select, FormFooter, inr } from '../../components/ui'
 
 function SubForm({ row, onClose, onSaved }) {
@@ -35,6 +35,7 @@ function SubForm({ row, onClose, onSaved }) {
 }
 
 export default function SubProgram() {
+  const founder = useCanDelete()
   const [programId, setProgramId] = useState('')
   const [programs, setPrograms] = useState([])
   useEffect(() => { call('/api/programs/options').then(setPrograms).catch(() => {}) }, [])
@@ -65,11 +66,11 @@ export default function SubProgram() {
           { key: 'program_name', label: 'Program' }, { key: 'fiscal_year', label: 'Fiscal Year' }, { key: 'budget_amount', label: 'Budget Amount', render: (r) => inr(r.budget_amount) },
         ]}
         actions={(row) => (
-          <>
+          founder ? <>
             <RoundBtn tone="indigo" label="Edit" onClick={() => row.active && setEditing(row)}><Pencil size={14} /></RoundBtn>
             {row.active ? <button title="Delete" aria-label="Delete" onClick={() => toggle(row)} className="w-8 h-8 rounded-full flex items-center justify-center bg-red-50 text-red-500"><Trash2 size={14} /></button>
               : <RoundBtn tone="green" label="Restore" onClick={() => toggle(row)}><Check size={14} /></RoundBtn>}
-          </>
+          </> : null
         )} />
       {editing && <SubForm row={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); list.reload() }} />}
     </>

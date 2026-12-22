@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Eye, Check } from 'lucide-react'
 import { call, openFile } from '../../api'
-import { useList } from '../../hooks'
+import { useList, useCanDelete } from '../../hooks'
 import { ListPage, RoundBtn, Modal, fmtDash, inr } from '../../components/ui'
 import { FilterModal, StatusPill } from './Donation'
 
@@ -35,6 +35,7 @@ function Details({ id, onClose }) {
 }
 
 export default function Deposit() {
+  const founder = useCanDelete()
   const nav = useNavigate()
   const [filter, setFilter] = useState({ from: '', to: '', status: '', user: '' })
   const [showFilter, setShowFilter] = useState(false)
@@ -71,7 +72,7 @@ export default function Deposit() {
           <>
             <RoundBtn tone="indigo" label="View" onClick={() => setViewing(row.id)}><Eye size={14} /></RoundBtn>
             <RoundBtn tone="green" label="Approve" onClick={() => row.status === 'Pending' && approve(row)}><Check size={14} className={row.status === 'Pending' ? '' : 'opacity-40'} /></RoundBtn>
-            {row.status === 'Pending' && <button className="text-xs text-red-600 font-medium px-2" onClick={() => del(row)}>Delete</button>}
+            {founder && row.status === 'Pending' && <button className="text-xs text-red-600 font-medium px-2" onClick={() => del(row)}>Delete</button>}
           </>
         )} />
       {showFilter && <FilterModal title="Filter Deposit" statusLabel="Deposit Status:" value={filter} onClose={() => setShowFilter(false)} onApply={(v) => { setFilter(v); list.setPage(1); setShowFilter(false) }} />}

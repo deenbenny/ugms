@@ -42,6 +42,11 @@ const DELETE_USERS = (process.env.UGMS_DELETE_EMAILS || 'ugmsfoundergs@gmail.com
 export const canDelete = (email) => DELETE_USERS.includes(String(email || '').trim().toLowerCase())
 const DONOR_DELETE = (req) => req.method === 'DELETE' && /^\/(families|members)\/\d+$/.test(req.path)
 
+// Editing and deleting programs, sub programs, donations and deposits is limited to the same founder list (UGMS_DELETE_EMAILS).
+const FOUNDER_EDIT = (req) => (req.method === 'PUT' && /^\/(programs|sub-programs|donations)\/\d+$/.test(req.path))
+  || (req.method === 'DELETE' && /^\/(programs|sub-programs|donations|deposits)\/\d+$/.test(req.path))
+  || (req.method === 'PATCH' && /^\/(programs|sub-programs)\/\d+\/restore$/.test(req.path))
+
 const deny = (res, msg) => res.status(403).json({ error: msg })
 
 export const guard = async (req, res, next) => {
@@ -51,9 +56,10 @@ export const guard = async (req, res, next) => {
   req.scope = role === 'admin' ? null : ((await db.prepare('SELECT incharge FROM users WHERE id=?').get(req.user.sub))?.incharge || '')
   if (!BOX_ENABLED && BOX_PATH.test(req.path)) return deny(res, 'Collection Box is not available yet.')
   if (/^\/master(\/|$)/.test(req.path) && !canMaster(req.user?.email)) return deny(res, 'Master Data is available to the founder account only.')
+  if (FOUNDER_EDIT(req) && !canDelete(req.user?.email)) return deny(res, 'Only the founder account can edit or delete this.')
   if (DONOR_DELETE(req) && !canDelete(req.user?.email)) return deny(res, 'Only the founder account can delete families and members.')
   if (DONATION_DECISION(req) && !DONATION_APPROVERS.includes(String(req.user?.email || '').trim().toLowerCase())) return deny(res, 'Only the founder account can approve, reject, disable or delete donation receipts.')
-  if (DONOR_DELETE(req)) return next() // founder only (checked above)
+  if (DONOR_DELETE(req) || FOUNDER_EDIT(req)) return next() // founder only (checked above)
   if (role === 'admin' || req.method === 'GET' || req.method === 'HEAD') return next()
 
   const p = req.path
