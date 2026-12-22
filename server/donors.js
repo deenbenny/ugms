@@ -68,7 +68,13 @@ function parse(body, { needFamily, needType } = {}) {
 }
 
 r.get('/lookups', async (req, res) => res.json({ scope: req.scope, donationIncharges: await donationIncharges(req.scope), regions: regions(), incharges: INCHARGES, donorTypes: donorTypes(), paymentTypes: paymentTypes(), fiscalYears: FISCAL_YEARS, accounts: ACCOUNTS, recurring: recurringTypes(), referenceRequired: REFERENCE_REQUIRED, genders: GENDERS, magazines: magazines(), titles: TITLES, relationships: RELATIONSHIPS, nationalities: nationalities(), denominations: DENOMINATIONS, educations: EDUCATIONS, contactTypes: contactTypes() }))
-r.get('/users/options', async (req, res) => res.json((await db.prepare('SELECT email FROM users ORDER BY email').all()).map((u) => u.email)))
+// Admins (the founder) see every user. Everyone else sees only themselves and the logins linked to their own incharge.
+r.get('/users/options', async (req, res) => {
+  const rows = req.scope == null
+    ? await db.prepare('SELECT email FROM users ORDER BY email').all()
+    : await db.prepare('SELECT email FROM users WHERE id=? OR (incharge<>\'\' AND incharge=?) ORDER BY email').all(req.user.sub, req.scope)
+  res.json(rows.map((u) => u.email))
+})
 
 /* ---------- Families ---------- */
 r.get('/families/options', async (req, res) => {
