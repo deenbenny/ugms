@@ -70,7 +70,7 @@ function Details({ id, onClose }) {
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
   useEffect(() => { call(`/api/donations/${id}`).then(setD).catch((e) => setErr(e.message)) }, [id])
-  const items = d && [['Receipt Number', d.receipt_number], ['Donation Date', fmtDash(d.donation_date)], ['Donor', `${d.donor_name} (${d.source})`], ['Region', d.region], ['Incharge', d.incharge], ['Payment Type', d.payment_type], ['Reference No', d.reference_no], ['Cheque/DD Date', fmtDash(d.cheque_date)], ['Collection Box', d.collection_box ? `Yes (${d.collection_box_no})` : 'No'], ['User', d.created_by], ['Status', d.status], ['Notes', d.notes]]
+  const items = d && [['Receipt Number', d.receipt_number], ['Donation Date', fmtDash(d.donation_date)], ['Donor', `${d.donor_name} (${d.source})`], ['Region', d.region], ['Incharge', d.incharge], ['Payment Type', d.payment_type], ['Reference No', d.reference_no], ['Cheque/DD Date', fmtDash(d.cheque_date)], ['User', d.created_by], ['Status', d.status], ['Notes', d.notes]]
   return (
     <Modal title="Donation Details" onClose={onClose}>
       <div className="p-4 text-sm">
@@ -137,7 +137,6 @@ export default function Donation() {
           { key: 'donation_date', label: 'Donation Date', render: (r) => fmtDash(r.donation_date) },
           { key: 'donor_name', label: 'Donor' },
           { key: 'sub_programs', label: 'Sub Program' },
-          { key: 'collection_box', label: 'Collection Box', render: (r) => (r.collection_box ? 'Yes' : 'No') },
           { key: 'payment_type', label: 'Payment Type' },
           { key: 'cheque_date', label: 'Cheque/DD Date', render: (r) => fmtDash(r.cheque_date) },
           { key: 'created_by', label: 'User' },
