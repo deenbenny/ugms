@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { db } from './db.js'
 import { INCHARGES, FISCAL_YEARS } from './lookups.js'
+import { BOX_ENABLED } from './permissions.js'
 import { str, bad, today, asRupees } from './util.js'
 
 const r = Router()
@@ -57,7 +58,7 @@ r.get('/dashboard', async (req, res) => {
   }))
   res.json({ fy, fiscal_years: [...new Set([...FISCAL_YEARS, currentFy(), ...(await db.prepare("SELECT DISTINCT substr(donation_date,1,7) ym FROM donations").all()).map((x) => { const [y, m] = x.ym.split('-').map(Number); const s = m >= 4 ? y : y - 1; return `${s}-${String((s + 1) % 100).padStart(2, '0')}` })])].sort().reverse(),
     by_incharge: await group('d.incharge'), by_region: await group('COALESCE(f.region, o.region)'), by_payment: rupees(pay, ['collected', 'deposited', 'balance']), donors,
-    birthdays: await upcoming('dob'), anniversaries: await upcoming('wedding_date'), boxes_today: boxesToday, box_mgmt: mgmt })
+    birthdays: await upcoming('dob'), anniversaries: await upcoming('wedding_date'), boxes_today: boxesToday, box_mgmt: mgmt, box_enabled: BOX_ENABLED })
 })
 
 /* Recent Activity: latest approved deposits and latest donations */

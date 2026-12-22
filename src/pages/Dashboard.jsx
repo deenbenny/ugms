@@ -48,18 +48,18 @@ export default function Dashboard() {
           <Card title="User Birthdays"><Empty>No User Birthday Found</Empty></Card>
           <Card title="Family Member Wedding Anniversaries (next 7 days)">{d.anniversaries.length ? <Table pager footer={`Total no of rows: ${d.anniversaries.length}`} columns={pcols} rows={people(d.anniversaries)} /> : <Empty>No Family Member Wedding Anniversary Found</Empty>}</Card>
           <Card title="User Wedding Anniversaries"><Empty>No User Wedding Anniversary Found</Empty></Card>
-          <Card title="Today Opening Collection Boxes">
+          {d.box_enabled && <Card title="Today Opening Collection Boxes">
             <Table pager footer={`Total no of rows: ${d.boxes_today.length}`} columns={['Donor Name', 'Collection Box No / Series', 'Incharge Name', 'Assigned Date', 'Opening Date']}
               rows={d.boxes_today.map((b) => [b.donor, b.box_number, b.incharge, fmtDate(b.assigned_date), fmtDate(b.opening_date)])} />
-          </Card>
-          <Card title="Collection Box Management">
+          </Card>}
+          {d.box_enabled && <Card title="Collection Box Management">
             {(() => {
               const k = ['boxes', 'distributed', 'opened', 'not_opened', 'returned', 'times_opened', 'damaged', 'available']
               const tot = k.map((key) => d.box_mgmt.reduce((s, r) => s + r[key], 0))
               return <Table pager footer={`Total no of rows: ${d.box_mgmt.length}`} columns={['Incharge Name', 'Total Boxes Assigned', 'Distributed Count', 'Opened As Of Now', 'Not Yet Opened', 'Box Return Count', 'Times Opened', 'Damaged', 'Balance Available']}
                 rows={[...d.box_mgmt.map((r) => [r.incharge, ...k.map((key) => r[key])]), ['Collection Box total', ...tot]]} />
             })()}
-          </Card>
+          </Card>}
         </>
       )}
     </>
