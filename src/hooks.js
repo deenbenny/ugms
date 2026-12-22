@@ -32,6 +32,11 @@ export function useList(path, defaultField, extra = {}) {
   return { ...state, sort, dir, setSort, field, setField: (f) => { setField(f); setPage(1) }, q, setQ, page, setPage, size, setSize: (n) => { setSize(n); setPage(1) }, reload }
 }
 
+export function useCanDelete() {
+  const [ok, setOk] = useState(false)
+  useEffect(() => { call('/api/auth/me').then((d) => setOk(!!d.user?.canDelete)).catch(() => {}) }, [])
+  return ok
+}
 export function useLookups() {
   const [l, setL] = useState({ regions: [], incharges: [], donorTypes: [] })
   useEffect(() => { call('/api/lookups').then(setL).catch(() => {}) }, [])

@@ -36,6 +36,12 @@ export const canMaster = (email) => MASTER_USERS.includes(String(email || '').tr
 export const BOX_ENABLED = String(process.env.UGMS_COLLECTION_BOX || '').toLowerCase() === 'on'
 const BOX_PATH = /^\/(boxes|allocations|reports\/collection-box)(\/|$)/
 
+// Deleting families and members is limited to these users. Override with UGMS_DELETE_EMAILS (comma separated).
+const DELETE_USERS = (process.env.UGMS_DELETE_EMAILS || 'ugmsfoundergs@gmail.com')
+  .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
+export const canDelete = (email) => DELETE_USERS.includes(String(email || '').trim().toLowerCase())
+const DONOR_DELETE = (req) => req.method === 'DELETE' && /^\/(families|members)\/\d+$/.test(req.path)
+
 const deny = (res, msg) => res.status(403).json({ error: msg })
 
 export const guard = async (req, res, next) => {
@@ -45,7 +51,9 @@ export const guard = async (req, res, next) => {
   req.scope = role === 'admin' ? null : ((await db.prepare('SELECT incharge FROM users WHERE id=?').get(req.user.sub))?.incharge || '')
   if (!BOX_ENABLED && BOX_PATH.test(req.path)) return deny(res, 'Collection Box is not available yet.')
   if (/^\/master(\/|$)/.test(req.path) && !canMaster(req.user?.email)) return deny(res, 'Master Data is available to the founder account only.')
+  if (DONOR_DELETE(req) && !canDelete(req.user?.email)) return deny(res, 'Only the founder account can delete families and members.')
   if (DONATION_DECISION(req) && !DONATION_APPROVERS.includes(String(req.user?.email || '').trim().toLowerCase())) return deny(res, 'Only the founder account can approve, reject, disable or delete donation receipts.')
+  if (DONOR_DELETE(req)) return next() // founder only (checked above)
   if (role === 'admin' || req.method === 'GET' || req.method === 'HEAD') return next()
 
   const p = req.path

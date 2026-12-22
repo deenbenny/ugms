@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Folder, Pencil, ChevronDown } from 'lucide-react'
+import { Folder, Pencil, ChevronDown, Trash2 } from 'lucide-react'
 import { call } from '../../api'
-import { useList, useLookups } from '../../hooks'
+import { useList, useLookups, useCanDelete } from '../../hooks'
 import { ListPage, RoundBtn, Modal, Field, inputCls, Select, PhoneField, CommunicateField, FormFooter } from '../../components/ui'
 
 function FamilyForm({ row, onClose, onSaved }) {
@@ -34,6 +34,11 @@ function FamilyForm({ row, onClose, onSaved }) {
 export default function Family() {
   const list = useList('/api/families', 'name')
   const [editing, setEditing] = useState(null) // null | 'new' | row
+  const canDelete = useCanDelete()
+  const remove = async (row) => {
+    if (!window.confirm(`Delete family ${row.family_number} (${row.name}) and all its members? This cannot be undone.`)) return
+    try { await call(`/api/families/${row.id}`, 'DELETE'); list.reload() } catch (e) { window.alert(e.message) }
+  }
   return (
     <>
       <ListPage {...list} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize} onSort={list.setSort}
@@ -50,6 +55,7 @@ export default function Family() {
             <RoundBtn tone="pink" label="Folder"><Folder size={14} /></RoundBtn>
             <RoundBtn tone="indigo" label="Edit" onClick={() => setEditing(row)}><Pencil size={14} /></RoundBtn>
             <RoundBtn tone="green" label="More"><ChevronDown size={14} /></RoundBtn>
+            {canDelete && <RoundBtn tone="red" label="Delete" onClick={() => remove(row)}><Trash2 size={14} /></RoundBtn>}
           </>
         )} />
       {editing && <FamilyForm row={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); list.reload() }} />}

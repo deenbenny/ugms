@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pencil, Info, Ellipsis, Plus, Trash2 } from 'lucide-react'
 import { call } from '../../api'
-import { useList, useLookups } from '../../hooks'
+import { useList, useLookups, useCanDelete } from '../../hooks'
 import { ListPage, RoundBtn, Modal, Field, inputCls, Select, PhoneField, CommunicateField, FormFooter, fmtDate } from '../../components/ui'
 
 const TODAY = () => new Date().toISOString().slice(0, 10)
@@ -159,6 +159,11 @@ export default function Member() {
   const [filter, setFilter] = useState({ from: '', to: '', status: '' })
   const [showFilter, setShowFilter] = useState(false)
   const [editing, setEditing] = useState(null)
+  const canDelete = useCanDelete()
+  const remove = async (row) => {
+    if (!window.confirm(`Delete member ${row.donor_number} (${row.name})? This cannot be undone.`)) return
+    try { await call(`/api/members/${row.id}`, 'DELETE'); list.reload() } catch (e) { window.alert(e.message) }
+  }
   const [viewing, setViewing] = useState(null)
   const active = Object.fromEntries(Object.entries(filter).filter(([, v]) => v))
   const list = useList('/api/members', 'name', active)
@@ -185,6 +190,7 @@ export default function Member() {
             <RoundBtn tone="indigo" label="Edit" onClick={() => setEditing(row)}><Pencil size={14} /></RoundBtn>
             <RoundBtn tone="green" label="Details" onClick={() => setViewing(row)}><Info size={14} /></RoundBtn>
             <MoreMenu row={row} onChanged={list.reload} />
+            {canDelete && <RoundBtn tone="red" label="Delete" onClick={() => remove(row)}><Trash2 size={14} /></RoundBtn>}
           </>
         )} />
       {editing && <MemberForm row={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); list.reload() }} />}

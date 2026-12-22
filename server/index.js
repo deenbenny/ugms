@@ -8,7 +8,7 @@ import jwt from 'jsonwebtoken'
 import { db } from './db.js'
 import { JWT_SECRET, PORT, HOST } from './config.js'
 import { requireAuth } from './auth.js'
-import { guard, roleOf, canMaster, BOX_ENABLED } from './permissions.js'
+import { guard, roleOf, canMaster, canDelete, BOX_ENABLED } from './permissions.js'
 import donors from './donors.js'
 import programs from './programs.js'
 import receipts from './receipts.js'
@@ -54,7 +54,7 @@ app.post('/api/auth/login', async (req, res) => {
 app.get('/api/auth/me', requireAuth, async (req, res) => {
   const u = await db.prepare('SELECT email, name, sex, incharge, created_at FROM users WHERE id = ?').get(req.user.sub)
   if (!u) return res.status(401).json({ error: 'Unauthorized' })
-  res.json({ user: { ...u, role: roleOf(u.email), master: canMaster(u.email), box: BOX_ENABLED } })
+  res.json({ user: { ...u, role: roleOf(u.email), master: canMaster(u.email), canDelete: canDelete(u.email), box: BOX_ENABLED } })
 })
 
 app.use('/api', requireAuth, guard, donors, programs, receipts, tasks, imports, master, boxes, reports, dashboard)

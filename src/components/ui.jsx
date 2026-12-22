@@ -223,7 +223,7 @@ export function ListPage({ title, desc, crumb = 'Donor', searchOptions, placehol
 }
 
 export const RoundBtn = ({ tone, label, onClick, children }) => {
-  const tones = { pink: 'bg-pink-50 text-pink-500', indigo: 'bg-indigo-50 text-brand', green: 'bg-emerald-50 text-emerald-500' }
+  const tones = { pink: 'bg-pink-50 text-pink-500', indigo: 'bg-indigo-50 text-brand', green: 'bg-emerald-50 text-emerald-500', red: 'bg-red-50 text-red-500' }
   return <button title={label} aria-label={label} onClick={onClick} className={`w-8 h-8 rounded-full flex items-center justify-center ${tones[tone]}`}>{children}</button>
 }
 

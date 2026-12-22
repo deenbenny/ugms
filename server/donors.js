@@ -163,6 +163,28 @@ r.patch('/members/:id/status', async (req, res) => {
   info.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Not found' })
 })
 
+// Deleting is founder-only (see permissions.js). A member with donations or collection boxes cannot be deleted: the history must stay.
+const inUse = async (t, ids) => {
+  if (!ids.length) return false
+  const ph = ids.map(() => '?').join(',')
+  return !!(await t.prepare(`SELECT 1 FROM donations WHERE member_id IN (${ph}) LIMIT 1`).get(...ids)) || !!(await t.prepare(`SELECT 1 FROM box_allocations WHERE member_id IN (${ph}) LIMIT 1`).get(...ids))
+}
+r.delete('/members/:id', async (req, res) => {
+  const n = id(req, res); if (n === null) return
+  if (!await db.prepare('SELECT 1 FROM members WHERE id=?').get(n)) return bad(res, 'Not found', 404)
+  if (await inUse(db, [n])) return bad(res, 'This member has donations or collection boxes, so it cannot be deleted. Mark it InActive instead.', 409)
+  await db.prepare('DELETE FROM members WHERE id=?').run(n)
+  res.json({ ok: true })
+})
+r.delete('/families/:id', async (req, res) => {
+  const n = id(req, res); if (n === null) return
+  if (!await db.prepare('SELECT 1 FROM families WHERE id=?').get(n)) return bad(res, 'Not found', 404)
+  const ids = (await db.prepare('SELECT id FROM members WHERE family_id=?').all(n)).map((m) => m.id)
+  if (await inUse(db, ids)) return bad(res, 'A member of this family has donations or collection boxes, so the family cannot be deleted.', 409)
+  await db.tx(async (t) => { await t.prepare('DELETE FROM members WHERE family_id=?').run(n); await t.prepare('DELETE FROM families WHERE id=?').run(n) })
+  res.json({ ok: true })
+})
+
 /* ---------- Organizations ---------- */
 r.get('/organizations', async (req, res) => {
   const { size, offset } = paging(req.query)
