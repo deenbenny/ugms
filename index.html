@@ -10,8 +10,30 @@
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      /* Splash screen: phones only, once per browser session (removed by src/main.jsx) */
+      #splash{display:none}
+      @media (max-width:767px){
+        #splash{position:fixed;inset:0;z-index:99999;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:Inter,system-ui,sans-serif;transition:opacity .35s ease}
+        #splash.hide{opacity:0;pointer-events:none}
+        #splash img{width:min(68vw,300px);height:auto;margin-top:-6vh}
+        #splash h1{margin:6vh 0 0;font-size:clamp(40px,13vw,64px);font-weight:700;color:#000;letter-spacing:.5px}
+        #splash p.v{margin:1.2vh 0 0;font-size:clamp(16px,5vw,22px);color:#555}
+        #splash .by{position:absolute;bottom:6vh;left:0;right:0}
+        #splash .by span{display:block;font-size:clamp(13px,4vw,17px);color:#444}
+        #splash .by b{display:block;margin-top:.5vh;font-size:clamp(16px,5vw,24px);font-weight:700;color:#0a0a5c}
+        #splash .by i{display:block;width:34%;height:3px;background:#e50914;margin:1.4vh auto 0;border-radius:2px}
+      }
+    </style>
   </head>
   <body>
+    <div id="splash" aria-hidden="true">
+      <img src="/logo.png" alt="" />
+      <h1>uDOMS</h1>
+      <p class="v">Version: 1.0.0</p>
+      <div class="by"><span>Powered by</span><b>United Gospel Missionary Society</b><i></i></div>
+    </div>
+    <script>try{if(sessionStorage.getItem('ugms.splash')){document.getElementById('splash').remove()}else{sessionStorage.setItem('ugms.splash','1')}}catch(e){}</script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
