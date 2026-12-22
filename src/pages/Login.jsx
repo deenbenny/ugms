@@ -53,11 +53,12 @@ export default function Login() {
   )
 }
 
-/** Left panel: the UGMS banner picture (public/login-banner.jpg), cropped to fill the panel. */
+/** Left panel: the whole UGMS banner picture (public/login-banner.jpg), centred and uncropped; its top and bottom edges fade into a matching pink background. */
 function Scene() {
+  const fade = 'linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent)'
   return (
-    <div className="hidden md:block w-1/2 relative overflow-hidden bg-pink-100">
-      <img src="/login-banner.jpg" alt="United Gospel Missionary Society" className="absolute inset-0 w-full h-full object-cover object-center" />
+    <div className="hidden md:flex items-center justify-center w-1/2 relative overflow-hidden" style={{ background: 'linear-gradient(to bottom, #f9d7e1 0%, #f9d7e1 34%, #ea7aa2 62%, #c23c6c 100%)' }}>
+      <img src="/login-banner.jpg" alt="United Gospel Missionary Society" className="w-full h-auto max-h-full object-contain" style={{ WebkitMaskImage: fade, maskImage: fade }} />
     </div>
   )
 }
