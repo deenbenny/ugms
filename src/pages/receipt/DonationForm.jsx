@@ -87,13 +87,6 @@ export default function DonationForm() {
             </Field>
             {!id && <label className="flex items-center gap-3 text-sm -mt-2 mb-4"><input type="checkbox" checked={f.auto_receipt} onChange={(e) => set('auto_receipt')(e.target.checked)} />Auto Generate Receipt Number</label>}
           </div>
-          <div className="mb-4">
-            <p className="text-sm font-medium mb-2">Collection Box Allocation No:</p>
-            <div className="flex gap-6 text-sm mb-3">
-              {[['Yes', true], ['No', false]].map(([l, v]) => <label key={l} className="flex items-center gap-2"><input type="radio" name="box" checked={f.collection_box === v} onChange={() => set('collection_box')(v)} />{l}</label>)}
-            </div>
-            {f.collection_box && <input className={inputCls} placeholder="Enter allocation number" aria-label="Collection box allocation number" value={f.collection_box_no} onChange={(e) => set('collection_box_no')(e.target.value)} />}
-          </div>
           <Field label="Cheque/DD Number:" required={needRef}><input className={inputCls} placeholder="Enter number" value={f.reference_no} onChange={(e) => set('reference_no')(e.target.value)} /></Field>
           <Field label="Cheque/DD Date:" required={needRef}><input type="date" className={inputCls} value={f.cheque_date} onChange={(e) => set('cheque_date')(e.target.value)} /></Field>
           <Field label="Scanned Copy of Receipt:" required={needRef}><FileField file={f.scan_file} onChange={set('scan_file')} /></Field>
