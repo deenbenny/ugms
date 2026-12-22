@@ -124,7 +124,7 @@ function Pagination({ page, pages, onPage }) {
 }
 
 /** Shared list page: search bar, optional filter/column toggle, table, pagination. */
-export function ListPage({ title, desc, crumb = 'Donor', searchOptions, placeholder, toolbarExtra, rowClass, columnChooser, addLabel, columns, rows, total, loading, error, page, size, onPage, onSize, field, onField, q, onQ, sort, dir, onSort, actions, onAdd, onFilter, filterActive }) {
+export function ListPage({ title, desc, crumb = 'Donor', searchOptions, placeholder, toolbarExtra, rowClass, columnChooser, addLabel, columns, rows, total, loading, error, page, size, onPage, onSize, field, onField, q, onQ, sort, dir, onSort, actions, onAdd, columnFilters, onColumnFilter, onFilter, filterActive }) {
   const [colsOpen, setColsOpen] = useState(false)
   const [visible, setVisible] = useState(() => new Set(columns.filter((c) => c.default !== false).map((c) => c.key)))
   const menu = useRef(null)
@@ -142,7 +142,7 @@ export function ListPage({ title, desc, crumb = 'Donor', searchOptions, placehol
       <PageHeader title={title} desc={desc} crumb={crumb} />
       <Panel className="!py-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex border border-slate-200 dark:border-slate-600 rounded w-full max-w-[512px]">
+          {onColumnFilter ? <div /> : <div className="flex border border-slate-200 dark:border-slate-600 rounded w-full max-w-[512px]">
             <select value={field} onChange={(e) => onField(e.target.value)} aria-label="Search by" className="w-40 px-3 py-3 text-sm bg-transparent border-r border-slate-200 dark:border-slate-600 focus:outline-none">
               {searchOptions.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
@@ -150,7 +150,7 @@ export function ListPage({ title, desc, crumb = 'Donor', searchOptions, placehol
               <input value={q} onChange={(e) => onQ(e.target.value)} placeholder={placeholder || `Search by ${searchOptions.find(([v]) => v === field)?.[1]}`} className="w-full h-full px-4 text-sm bg-transparent focus:outline-none" />
               <Search size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
             </div>
-          </div>
+          </div>}
           {toolbarExtra}
           <div className="flex items-center gap-2 ml-auto">
             {onFilter && <button onClick={onFilter} className={`flex items-center gap-2 text-sm rounded px-3 py-2.5 ${filterActive ? 'bg-brand text-white' : 'bg-indigo-100 text-brand'}`}>Filter<ChevronDown size={12} /></button>}
@@ -193,6 +193,18 @@ export function ListPage({ title, desc, crumb = 'Donor', searchOptions, placehol
                     ))}
                     <th className={`${th} text-right`}>Action</th>
                   </tr>
+                  {onColumnFilter && (
+                    <tr className="border-t border-slate-200 dark:border-slate-700">
+                      <th className="px-2 py-2" />
+                      {shown.map((c) => (
+                        <th key={c.key} className="px-2 py-2 font-normal">
+                          <input value={columnFilters?.[c.key] || ''} onChange={(e) => onColumnFilter(c.key, e.target.value)} placeholder="Filter" aria-label={`Filter ${c.label}`}
+                            className="w-full min-w-[7rem] border border-slate-200 dark:border-slate-600 rounded px-2 py-1.5 text-sm bg-transparent focus:outline-none focus:border-brand" />
+                        </th>
+                      ))}
+                      <th className="px-2 py-2" />
+                    </tr>
+                  )}
                 </thead>
                 <tbody>
                   {rows.length === 0 && <tr><td colSpan={shown.length + 2} className="text-center py-8 text-slate-500">No records found</td></tr>}

@@ -13,6 +13,13 @@ export const like = (cols, q) => {
   const col = cols[q.field] || Object.values(cols)[0]
   return text ? { sql: `${col} ILIKE ? ESCAPE '\\'`, arg: `%${text.replace(/[\\%_]/g, '\\$&')}%` } : null
 }
+// Per-column filters: ?f_<key>=text adds `column ILIKE %text%` for each key of the whitelist `cols` (column names are fixed by the caller).
+export const colFilters = (cols, q, conds, args) => {
+  for (const [key, col] of Object.entries(cols)) {
+    const text = str(q[`f_${key}`])
+    if (text) { conds.push(`${col}::text ILIKE ? ESCAPE '\\'`); args.push(`%${text.replace(/[\\%_]/g, '\\$&')}%`) }
+  }
+}
 // ORDER BY built from a whitelist of columns (never from user-supplied names); `dflt` applies when no known column is asked for.
 export const orderBy = (q, cols, dflt, tie) => {
   const col = typeof q.sort === 'string' && Object.hasOwn(cols, q.sort) ? cols[q.sort] : null

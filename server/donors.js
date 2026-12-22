@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { db } from './db.js'
 import { INCHARGES, FISCAL_YEARS, ACCOUNTS, REFERENCE_REQUIRED, GENDERS, TITLES, RELATIONSHIPS, DENOMINATIONS, EDUCATIONS, contactTypes, nationalities, donationIncharges, layLeaders, countries, states, donorSources, regions, donorTypes, paymentTypes, recurringTypes, magazines } from './lookups.js'
 import { uploadExists } from './files.js'
-import { str, bad, paging, like, orderBy, idParam as id, isDate, today, scoped, scopeIncharge, inScope } from './util.js'
+import { str, bad, paging, like, orderBy, colFilters, idParam as id, isDate, today, scoped, scopeIncharge, inScope } from './util.js'
 
 const r = Router()
 const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/
@@ -92,6 +92,7 @@ r.get('/families', async (req, res) => {
   const { size, offset } = paging(req.query)
   const w = like({ name: 'name', number: 'family_number', phone: 'contact' }, req.query)
   const conds = w ? [w.sql] : [], args = w ? [w.arg] : []
+  colFilters({ family_number: 'family_number', name: 'name', region: 'region', nationality: 'nationality' }, req.query, conds, args)
   scoped(req, 'incharge', conds, args)
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c FROM families ${where}`).get(...args)).c
