@@ -176,8 +176,8 @@ export default function Member() {
         searchOptions={[['name', 'Name'], ['number', 'Donor Number'], ['phone', 'Phone Number'], ['family', 'Family'], ['incharge', 'Incharge']]}
         columns={[
           { key: 'donor_number', label: 'Donor Number' },
-          { key: 'title', label: 'Title' },
-          { key: 'name', label: 'Member Name' },
+          { key: 'name', label: 'Member Name', render: (r) => [r.title, r.name].filter(Boolean).join(' ') },
+          { key: 'title', label: 'Title', default: false },
           { key: 'contact', label: 'Contact', render: (r) => (r.contact ? `+91-${r.contact}` : '') },
           { key: 'email', label: 'Email ID', default: false },
           { key: 'incharge', label: 'Incharge', render: (r) => (r.lay_leader ? `${r.incharge}_LL_${r.lay_leader}` : r.incharge) },
