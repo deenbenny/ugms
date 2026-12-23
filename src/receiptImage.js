@@ -7,7 +7,7 @@ const below1000 = (n) => (n >= 100 ? ONES[Math.floor(n / 100)] + ' Hundred' + (n
 export function rupeesInWords(amount) {
   let rs = Math.floor(amount), ps = Math.round((amount - rs) * 100)
   if (ps === 100) { rs += 1; ps = 0 }
-  if (rs === 0 && ps === 0) return 'Zero rupees only'
+  if (rs === 0 && ps === 0) return 'Zero only'
   const parts = []
   for (const [div, name] of [[10000000, 'Crore'], [100000, 'Lakh'], [1000, 'Thousand']]) {
     const q = Math.floor(rs / div); rs %= div
@@ -15,7 +15,6 @@ export function rupeesInWords(amount) {
   }
   if (rs) parts.push(below1000(rs))
   let s = parts.join(' ')
-  if (s) s += ' rupees'
   if (ps) s += `${s ? ' and ' : ''}${below100(ps)} paise`
   return (s + ' only').replace(/^./, (c) => c.toUpperCase())
 }
@@ -78,6 +77,8 @@ export async function receiptBlob(d) {
   const rows = d.lines.map((l) => ({ p: wrap(probe, l.program, colW[0] - 22), s: wrap(probe, l.sub_program, colW[1] - 22), a: money(l.amount) }))
   const rowH = rows.map((r) => Math.max(r.p.length, r.s.length) * 26 + 26)
   const R = rowH.reduce((a, b) => a + b, 0)
+  probe.font = `italic 25px ${SERIF}`
+  const words = wrap(probe, rupeesInWords(d.amount), W - 2 * PAD - 20)
   const VX = PAD + 252, VW = W - PAD - 18 - VX
   const note = String(d.notes || '').replace(/\s+/g, ' ').trim()
   probe.font = `bold 24px ${FONT}`
@@ -86,7 +87,7 @@ export async function receiptBlob(d) {
   const FY = 352, STEP = 58
   const fieldsEnd = FY + 5 * STEP + (note ? STEP + (noteLines.length - 1) * 30 : 0)
   const tTop = fieldsEnd - 16, tBot = tTop + 46 + R
-  const totalY = tBot + 116, oy = totalY + 58
+  const totalY = tBot + 116, oy = totalY + 62 + 30 * words.length
   const H = oy + 150, cardB = H - 70 // the card runs down behind the footer wave
 
   const c = document.createElement('canvas'); c.width = W * S; c.height = H * S
@@ -219,7 +220,8 @@ export async function receiptBlob(d) {
   x.textAlign = 'left'; x.fillStyle = '#fff'; x.fillText('Total', px0 + 38, totalY)
   x.strokeStyle = '#e0b44e'; x.lineWidth = 2; x.beginPath(); x.moveTo(px0 + 38 + w1 + 17, pcy - 24); x.lineTo(px0 + 38 + w1 + 17, pcy + 24); x.stroke()
   x.fillText(totalTxt, px0 + 38 + w1 + 34, totalY)
-  x.textAlign = 'center'
+  x.textAlign = 'center'; x.font = `italic 25px ${SERIF}`; x.fillStyle = '#222'
+  words.forEach((t, i) => x.fillText(t, W / 2, totalY + 62 + i * 30))
   // gold ornament
   x.strokeStyle = GOLD; x.lineWidth = 1.5; x.beginPath(); x.moveTo(W / 2 - 130, oy); x.lineTo(W / 2 - 18, oy); x.moveTo(W / 2 + 18, oy); x.lineTo(W / 2 + 130, oy); x.stroke()
   x.fillStyle = GOLD; x.beginPath(); x.moveTo(W / 2, oy - 8); x.lineTo(W / 2 + 8, oy); x.lineTo(W / 2, oy + 8); x.lineTo(W / 2 - 8, oy); x.fill()
