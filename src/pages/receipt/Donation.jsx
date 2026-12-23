@@ -40,7 +40,7 @@ export const StatusPill = ({ status }) => (
 function ShareBar({ d, setErr }) {
   const [busy, setBusy] = useState(false)
   const name = `Receipt-${d.receipt_number}.jpg`
-  const text = `UGMS receipt ${d.receipt_number} – ${inr(d.amount)} received from ${d.donor_name} on ${fmtDash(d.donation_date)}. Thank you for your support!`
+  const text = `UGMS receipt ${d.receipt_number} – ${inr(d.amount)} received from ${d.received_from || d.donor_name} on ${fmtDash(d.donation_date)}. Thank you for your support!`
   const run = (fn) => async () => {
     setErr(''); setBusy(true)
     try { await fn(new File([await receiptBlob(d)], name, { type: 'image/jpeg' })) } catch (e) { if (e.name !== 'AbortError') setErr(e.message) } finally { setBusy(false) }

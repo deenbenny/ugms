@@ -104,7 +104,7 @@ export async function receiptBlob(d) {
   x.fillStyle = '#111'; x.font = `bold 34px ${FONT}`; x.textAlign = 'center'; x.fillText('Receipt', W / 2, 264); x.textAlign = 'left'
 
   let y = 328
-  for (const [k, v] of [['Date', fmtDate(d.donation_date)], ['Receipt No', d.receipt_number], ['Received From', d.donor_name], ['Received By', d.received_by || d.created_by], ['Payment Type', d.payment_type]]) {
+  for (const [k, v] of [['Date', fmtDate(d.donation_date)], ['Receipt No', d.receipt_number], ['Received From', d.received_from || d.donor_name], ['Received By', d.received_by || d.created_by], ['Payment Type', d.payment_type]]) {
     x.font = `22px ${FONT}`; x.fillStyle = '#333'; x.fillText(`${k} :`, PAD, y)
     const kw = x.measureText(`${k} :`).width
     x.font = `bold 24px ${FONT}`; x.fillStyle = '#000'

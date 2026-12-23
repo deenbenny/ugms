@@ -25,7 +25,7 @@ r.get('/uploads/:file', async (req, res) => {
 
 /* ---------- Donations ---------- */
 const DON_FROM = `FROM donations d LEFT JOIN members m ON m.id=d.member_id LEFT JOIN families f ON f.id=m.family_id LEFT JOIN organizations o ON o.id=d.organization_id`
-const DON_COLS = `d.*, COALESCE(m.name, o.name) AS donor_name, COALESCE(f.region, o.region) AS region, CASE WHEN d.member_id IS NOT NULL THEN 'Member' ELSE 'Organization' END AS source,
+const DON_COLS = `d.*, COALESCE(m.name, o.name) AS donor_name, m.title AS donor_title, COALESCE(f.region, o.region) AS region, CASE WHEN d.member_id IS NOT NULL THEN 'Member' ELSE 'Organization' END AS source,
   (SELECT STRING_AGG(sp.name, ', ') FROM donation_lines l JOIN sub_programs sp ON sp.id=l.sub_program_id WHERE l.donation_id=d.id) AS sub_programs`
 const DON_FILTERS = { receipt_number: 'd.receipt_number', donation_date: 'd.donation_date', donor_name: 'COALESCE(m.name, o.name)', sub_programs: '(SELECT STRING_AGG(sp.name, \', \') FROM donation_lines l JOIN sub_programs sp ON sp.id=l.sub_program_id WHERE l.donation_id=d.id)',
   collection_box: "CASE WHEN d.collection_box=1 THEN 'Yes' ELSE 'No' END", payment_type: 'd.payment_type', cheque_date: 'd.cheque_date', created_by: 'd.created_by', amount: '(d.amount_paise / 100.0)', status: 'd.status',
@@ -129,7 +129,7 @@ r.get('/donations/:id', async (req, res) => {
     .map((l) => ({ ...l, amount: asRupees(l.amount_paise) }))
   const u = await db.prepare('SELECT name FROM users WHERE email=?').get(d.created_by)
   const received_by = u?.name || String(d.created_by || '').split('@')[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
-  res.json({ ...donOut(d), received_by, donor_id: d.member_id ?? d.organization_id, lines, deposited: !!await db.prepare('SELECT 1 FROM deposit_items WHERE donation_id=?').get(n) })
+  res.json({ ...donOut(d), received_by, received_from: [d.donor_title, d.donor_name].filter(Boolean).join(' '), donor_id: d.member_id ?? d.organization_id, lines, deposited: !!await db.prepare('SELECT 1 FROM deposit_items WHERE donation_id=?').get(n) })
 })
 r.post('/donations', async (req, res) => {
   const { data, error } = await parseDonation(req.body || {}); if (error) return bad(res, error)
