@@ -173,6 +173,7 @@ r.get('/members', async (req, res) => {
   if (w) { conds.push(w.sql); args.push(w.arg) }
   colFilters(MEMBER_COLS, req.query, conds, args)
   scoped(req, 'm.incharge', conds, args)
+  if (/^\d+$/.test(req.query.family_id || '')) { conds.push('m.family_id = ?'); args.push(Number(req.query.family_id)) }
   if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.from || '')) { conds.push('m.membership_date >= ?'); args.push(req.query.from) }
   if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.to || '')) { conds.push('m.membership_date <= ?'); args.push(req.query.to) }
   if (['Active', 'InActive'].includes(req.query.status)) { conds.push('m.status = ?'); args.push(req.query.status) }

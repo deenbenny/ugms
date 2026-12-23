@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Folder, Pencil, ChevronDown, Trash2 } from 'lucide-react'
+import { Folder, Pencil, Users, Trash2 } from 'lucide-react'
 import { call } from '../../api'
 import { useList, useLookups, useCanDelete } from '../../hooks'
 import { FileField } from '../../components/ui2'
@@ -47,9 +47,36 @@ function FamilyForm({ row, onClose, onSaved }) {
   )
 }
 
+function FamilyMembers({ family, onClose }) {
+  const [rows, setRows] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => { call(`/api/members?family_id=${family.id}&size=100`).then((d) => setRows(d.rows)).catch((e) => setError(e.message)) }, [family.id])
+  const th = 'px-3 py-2 text-xs font-semibold uppercase text-left tracking-wide'
+  return (
+    <Modal title={`Members of ${family.name} (${family.family_number})`} onClose={onClose} wide>
+      <div className="p-4">
+        {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : rows === null ? <p className="text-sm text-slate-500">Loading…</p> : (
+          <div className="border border-slate-200 dark:border-slate-700 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 dark:bg-slate-700/40"><tr><th className={th}>S.No</th><th className={th}>Member No</th><th className={th}>Name</th><th className={th}>Relationship</th><th className={th}>Gender</th><th className={th}>Contact</th><th className={th}>Status</th></tr></thead>
+              <tbody>
+                {rows.length === 0 && <tr><td colSpan={7} className="text-center py-6 text-slate-500">No members in this family</td></tr>}
+                {rows.map((m, i) => <tr key={m.id} className="border-t border-slate-200 dark:border-slate-700"><td className="px-3 py-2">{i + 1}</td><td className="px-3">{m.donor_number}</td><td className="px-3 font-medium">{m.name}</td><td className="px-3">{m.relationship}</td><td className="px-3">{m.gender}</td><td className="px-3">{m.contact ? `+91-${m.contact}` : ''}</td><td className="px-3">{m.status}</td></tr>)}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="text-sm mt-3">Total members : {rows ? rows.length : 0}</p>
+        <div className="flex justify-end mt-3"><button type="button" onClick={onClose} className="border border-slate-300 dark:border-slate-600 rounded px-4 py-2 text-sm">Close</button></div>
+      </div>
+    </Modal>
+  )
+}
+
 export default function Family() {
   const list = useList('/api/families', 'name')
   const [editing, setEditing] = useState(null) // null | 'new' | row
+  const [viewing, setViewing] = useState(null)
   const canDelete = useCanDelete()
   const remove = async (row) => {
     if (!window.confirm(`Delete family ${row.family_number} (${row.name}) and all its members? This cannot be undone.`)) return
@@ -82,10 +109,11 @@ export default function Family() {
           <>
             <RoundBtn tone="pink" label="Folder"><Folder size={14} /></RoundBtn>
             <RoundBtn tone="indigo" label="Edit" onClick={() => setEditing(row)}><Pencil size={14} /></RoundBtn>
-            <RoundBtn tone="green" label="More"><ChevronDown size={14} /></RoundBtn>
+            <RoundBtn tone="green" label="View member details" onClick={() => setViewing(row)}><Users size={14} /></RoundBtn>
             {canDelete && <RoundBtn tone="red" label="Delete" onClick={() => remove(row)}><Trash2 size={14} /></RoundBtn>}
           </>
         )} />
+      {viewing && <FamilyMembers family={viewing} onClose={() => setViewing(null)} />}
       {editing && <FamilyForm row={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); list.reload() }} />}
     </>
   )
