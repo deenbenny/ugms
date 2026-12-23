@@ -165,7 +165,7 @@ r.put('/families/:id', async (req, res) => {
 
 /* ---------- Members ---------- */
 const MEMBER_SELECT = 'SELECT m.*, f.name AS family_name FROM members m LEFT JOIN families f ON f.id = m.family_id'
-const MEMBER_COLS = { donor_number: 'm.donor_number', name: 'm.name', contact: 'm.contact', email: 'm.email', incharge: 'm.incharge', membership_date: 'm.membership_date', dob: 'm.dob', pan: 'm.pan', donor_type: 'm.donor_type', status: 'm.status', family_name: 'f.name', gender: 'm.gender', relationship: 'm.relationship', nationality: 'm.nationality', education: 'm.education', occupation: 'm.occupation', notes: 'm.notes' }
+const MEMBER_COLS = { donor_number: 'm.donor_number', title: 'm.title', name: 'm.name', contact: 'm.contact', email: 'm.email', incharge: 'm.incharge', membership_date: 'm.membership_date', dob: 'm.dob', pan: 'm.pan', donor_type: 'm.donor_type', status: 'm.status', family_name: 'f.name', gender: 'm.gender', relationship: 'm.relationship', nationality: 'm.nationality', education: 'm.education', occupation: 'm.occupation', notes: 'm.notes' }
 r.get('/members', async (req, res) => {
   const { size, offset } = paging(req.query)
   const conds = [], args = []
@@ -179,7 +179,7 @@ r.get('/members', async (req, res) => {
   if (['Active', 'InActive'].includes(req.query.status)) { conds.push('m.status = ?'); args.push(req.query.status) }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c FROM members m LEFT JOIN families f ON f.id = m.family_id ${where}`).get(...args)).c
-  const sortBy = orderBy(req.query, { donor_number: 'm.donor_number', name: 'lower(m.name)', contact: 'm.contact', email: 'lower(m.email)', incharge: 'lower(m.incharge)', membership_date: 'm.membership_date', dob: 'm.dob', pan: 'm.pan', donor_type: 'lower(m.donor_type)', status: 'm.status' }, 'm.id DESC', 'm.id DESC')
+  const sortBy = orderBy(req.query, { donor_number: 'm.donor_number', title: 'lower(m.title)', name: 'lower(m.name)', contact: 'm.contact', email: 'lower(m.email)', incharge: 'lower(m.incharge)', membership_date: 'm.membership_date', dob: 'm.dob', pan: 'm.pan', donor_type: 'lower(m.donor_type)', status: 'm.status' }, 'm.id DESC', 'm.id DESC')
   const rows = await db.prepare(`${MEMBER_SELECT} ${where} ORDER BY ${sortBy} LIMIT ? OFFSET ?`).all(...args, size, offset)
   res.json({ rows, total })
 })
