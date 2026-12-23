@@ -118,7 +118,7 @@ r.get('/donations', async (req, res) => {
   scoped(req, 'd.incharge', conds, args)
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c ${DON_FROM} ${where}`).get(...args)).c
-  const sortBy = orderBy(req.query, { receipt_number: 'd.receipt_number', donation_date: 'd.donation_date', donor_name: 'lower(COALESCE(m.name, o.name))', sub_programs: 'sub_programs', collection_box: 'd.collection_box', payment_type: 'lower(d.payment_type)', cheque_date: 'd.cheque_date', created_by: 'lower(d.created_by)', amount: 'd.amount_paise', status: 'd.status', region: 'lower(COALESCE(f.region, o.region))', notes: 'lower(d.notes)' }, 'd.donation_date DESC, d.id DESC', 'd.id DESC')
+  const sortBy = orderBy(req.query, { receipt_number: 'd.receipt_number', donation_date: 'd.donation_date', donor_name: 'lower(COALESCE(m.name, o.name))', sub_programs: 'sub_programs', collection_box: 'd.collection_box', payment_type: 'lower(d.payment_type)', cheque_date: 'd.cheque_date', created_by: 'lower(d.created_by)', amount: 'd.amount_paise', status: 'd.status', region: 'lower(COALESCE(f.region, o.region))', notes: 'lower(d.notes)' }, 'd.id ASC', 'd.id ASC')
   res.json({ total, rows: (await db.prepare(`SELECT ${DON_COLS} ${DON_FROM} ${where} ORDER BY ${sortBy} LIMIT ? OFFSET ?`).all(...args, size, offset)).map(donOut) })
 })
 r.get('/donations/:id', async (req, res) => {
@@ -197,7 +197,7 @@ r.get('/deposits', async (req, res) => {
   if (str(req.query.user)) { conds.push('dp.created_by = ?'); args.push(str(req.query.user)) }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c FROM deposits dp ${where}`).get(...args)).c
-  res.json({ total, rows: (await db.prepare(`SELECT ${DEP_COLS} FROM deposits dp ${where} ORDER BY dp.deposit_date DESC, dp.id DESC LIMIT ? OFFSET ?`).all(...args, size, offset)).map(depOut) })
+  res.json({ total, rows: (await db.prepare(`SELECT ${DEP_COLS} FROM deposits dp ${where} ORDER BY dp.id ASC LIMIT ? OFFSET ?`).all(...args, size, offset)).map(depOut) })
 })
 r.get('/deposits/:id', async (req, res) => {
   const n = idParam(req, res); if (n === null) return

@@ -97,7 +97,7 @@ r.get('/families', async (req, res) => {
   scoped(req, 'incharge', conds, args)
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c FROM families ${where}`).get(...args)).c
-  const sortBy = orderBy(req.query, Object.fromEntries(Object.entries(FAMILY_COLS).map(([k, c]) => [k, k === 'family_number' ? c : `lower(${c})`])), 'id DESC', 'id DESC')
+  const sortBy = orderBy(req.query, Object.fromEntries(Object.entries(FAMILY_COLS).map(([k, c]) => [k, k === 'family_number' ? c : `lower(${c})`])), 'id ASC', 'id ASC')
   const rows = await db.prepare(`SELECT * FROM families ${where} ORDER BY ${sortBy} LIMIT ? OFFSET ?`).all(...args, size, offset)
   res.json({ rows, total })
 })
@@ -179,7 +179,7 @@ r.get('/members', async (req, res) => {
   if (['Active', 'InActive'].includes(req.query.status)) { conds.push('m.status = ?'); args.push(req.query.status) }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c FROM members m LEFT JOIN families f ON f.id = m.family_id ${where}`).get(...args)).c
-  const sortBy = orderBy(req.query, { donor_number: 'm.donor_number', title: 'lower(m.title)', name: 'lower(m.name)', contact: 'm.contact', email: 'lower(m.email)', incharge: 'lower(m.incharge)', membership_date: 'm.membership_date', dob: 'm.dob', pan: 'm.pan', donor_type: 'lower(m.donor_type)', status: 'm.status' }, 'm.id DESC', 'm.id DESC')
+  const sortBy = orderBy(req.query, { donor_number: 'm.donor_number', title: 'lower(m.title)', name: 'lower(m.name)', contact: 'm.contact', email: 'lower(m.email)', incharge: 'lower(m.incharge)', membership_date: 'm.membership_date', dob: 'm.dob', pan: 'm.pan', donor_type: 'lower(m.donor_type)', status: 'm.status' }, 'm.id ASC', 'm.id ASC')
   const rows = await db.prepare(`${MEMBER_SELECT} ${where} ORDER BY ${sortBy} LIMIT ? OFFSET ?`).all(...args, size, offset)
   res.json({ rows, total })
 })
@@ -248,7 +248,7 @@ r.get('/organizations', async (req, res) => {
   scoped(req, 'incharge', conds, args)
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c FROM organizations ${where}`).get(...args)).c
-  const rows = await db.prepare(`SELECT * FROM organizations ${where} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...args, size, offset)
+  const rows = await db.prepare(`SELECT * FROM organizations ${where} ORDER BY id ASC LIMIT ? OFFSET ?`).all(...args, size, offset)
   res.json({ rows, total })
 })
 r.post('/organizations', async (req, res) => {
