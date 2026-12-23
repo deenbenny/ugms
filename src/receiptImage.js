@@ -30,9 +30,9 @@ export const VERSE_B = 'but may have eternal life.”  – John 3:16'
 export const REG_NO = 'Karnataka Society Registration No. DRB4/SOR/89/2026-27'
 export const UGMS_EMAIL = 'ugmsfoundergs@gmail.com'
 export const UGMS_PHONES = '96 2059 1818 / 96 6363 1818'
-const money = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2))
+const money = (n) => Number(n).toLocaleString('en-IN', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-const loadLogo = () => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = '/logo.png' })
+const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src })
 
 function wrap(ctx, text, maxW) {
   const lines = []; let cur = ''
@@ -46,39 +46,86 @@ function wrap(ctx, text, maxW) {
 
 const rr = (x, X, Y, w, h, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath() }
 
+// ---- small drawing helpers (navy + gold theme) ----
+const GOLD = '#c9a24a', NAVYD = '#0c2250', NAVYL = '#1a3a73', ICON = '#a8761f'
+function sprig(x, cx, cy, dir, sc, col) {
+  x.save(); x.translate(cx, cy); x.scale(dir * sc, sc); x.fillStyle = col; x.strokeStyle = col; x.lineWidth = 1.6
+  x.beginPath(); x.moveTo(0, 8); x.quadraticCurveTo(14, 6, 30, -8); x.stroke()
+  for (const t of [0.12, 0.32, 0.52, 0.72, 0.92]) {
+    const px = 2 * (1 - t) * t * 14 + t * t * 30, py = (1 - t) * (1 - t) * 8 + 2 * (1 - t) * t * 6 + t * t * -8
+    x.beginPath(); x.ellipse(px - 1, py - 5, 7, 2.8, -1.0, 0, Math.PI * 2); x.fill()
+    x.beginPath(); x.ellipse(px + 1, py + 4.5, 7, 2.8, 0.2, 0, Math.PI * 2); x.fill()
+  }
+  x.restore()
+}
+const ICONS = {
+  calendar: (x, cx, cy) => { rr(x, cx - 10, cy - 9, 20, 19, 3); x.stroke(); x.beginPath(); x.moveTo(cx - 10, cy - 3); x.lineTo(cx + 10, cy - 3); x.moveTo(cx - 5, cy - 12); x.lineTo(cx - 5, cy - 7); x.moveTo(cx + 5, cy - 12); x.lineTo(cx + 5, cy - 7); x.stroke(); for (const [a, b] of [[-5, 2], [0, 2], [5, 2], [-5, 6.5], [0, 6.5]]) x.fillRect(cx + a - 1.2, cy + b - 1, 2.4, 2) },
+  doc: (x, cx, cy) => { rr(x, cx - 8, cy - 11, 16, 22, 3); x.stroke(); x.beginPath(); for (const dy of [-4, 1, 6]) { x.moveTo(cx - 4, cy + dy); x.lineTo(cx + 4, cy + dy) } x.stroke() },
+  person: (x, cx, cy) => { x.beginPath(); x.arc(cx, cy - 5, 4.6, 0, Math.PI * 2); x.stroke(); x.beginPath(); x.moveTo(cx - 9, cy + 10); x.bezierCurveTo(cx - 9, cy + 1, cx + 9, cy + 1, cx + 9, cy + 10); x.stroke() },
+  people: (x, cx, cy) => { x.beginPath(); x.arc(cx - 3, cy - 5, 4, 0, Math.PI * 2); x.stroke(); x.beginPath(); x.moveTo(cx - 11, cy + 10); x.bezierCurveTo(cx - 11, cy + 2, cx + 5, cy + 2, cx + 5, cy + 10); x.stroke(); x.beginPath(); x.arc(cx + 6, cy - 3, 3.4, 0, Math.PI * 2); x.stroke(); x.beginPath(); x.moveTo(cx + 3, cy + 4); x.bezierCurveTo(cx + 10, cy + 3, cx + 12, cy + 7, cx + 12, cy + 10); x.stroke() },
+  rupee: (x, cx, cy) => { x.beginPath(); x.arc(cx, cy, 11, 0, Math.PI * 2); x.stroke(); x.save(); x.fillStyle = x.strokeStyle; x.font = 'bold 14px Arial, sans-serif'; x.textAlign = 'center'; x.fillText('₹', cx, cy + 5); x.restore() },
+  book: (x, cx, cy) => { x.beginPath(); x.moveTo(cx - 11, cy - 7); x.lineTo(cx, cy - 4); x.lineTo(cx, cy + 8); x.lineTo(cx - 11, cy + 5); x.closePath(); x.moveTo(cx + 11, cy - 7); x.lineTo(cx, cy - 4); x.lineTo(cx, cy + 8); x.lineTo(cx + 11, cy + 5); x.closePath(); x.stroke() },
+  layers: (x, cx, cy) => { x.beginPath(); x.moveTo(cx, cy - 10); x.lineTo(cx + 10, cy - 5); x.lineTo(cx, cy); x.lineTo(cx - 10, cy - 5); x.closePath(); x.moveTo(cx - 10, cy); x.lineTo(cx, cy + 5); x.lineTo(cx + 10, cy); x.moveTo(cx - 10, cy + 5); x.lineTo(cx, cy + 10); x.lineTo(cx + 10, cy + 5); x.stroke() },
+}
+const drawIcon = (x, name, cx, cy, col) => { x.save(); x.strokeStyle = col; x.fillStyle = col; x.lineWidth = 1.8; x.lineJoin = 'round'; x.lineCap = 'round'; ICONS[name](x, cx, cy); x.restore() }
+
 export async function receiptBlob(d) {
-  const W = 610, S = 2, PAD = 24, FONT = '"Helvetica Neue", Arial, sans-serif', TX = PAD + 164
-  const logo = await loadLogo()
+  const W = 610, S = 2, PAD = 24, FONT = '"Helvetica Neue", Arial, sans-serif', SERIF = 'Georgia, serif', TX = PAD + 164
+  const [logo, land] = await Promise.all([loadImg('/logo.png'), loadImg('/receipt-landscape.jpg')])
   const probe = document.createElement('canvas').getContext('2d')
-  probe.font = `20px ${FONT}`
-  const colW = [190, 190, 170]
-  const rows = d.lines.map((l) => ({ p: wrap(probe, l.program, colW[0] - 10), s: wrap(probe, l.sub_program, colW[1] - 10), a: money(l.amount) }))
-  const rowH = rows.map((r) => Math.max(r.p.length, r.s.length) * 28 + 20)
-  const words = wrap(probe, rupeesInWords(d.amount), W - 2 * PAD)
+  const colW = [216, 208, 138]
+  probe.font = `20px ${SERIF}`
+  const rows = d.lines.map((l) => ({ p: wrap(probe, l.program, colW[0] - 22), s: wrap(probe, l.sub_program, colW[1] - 22), a: money(l.amount) }))
+  const rowH = rows.map((r) => Math.max(r.p.length, r.s.length) * 26 + 26)
+  const R = rowH.reduce((a, b) => a + b, 0)
+  const VX = PAD + 252, VW = W - PAD - 18 - VX
   const note = String(d.notes || '').replace(/\s+/g, ' ').trim()
   probe.font = `bold 24px ${FONT}`
-  const noteLines = note ? wrap(probe, note, W - PAD * 2 - 100 - 14).slice(0, 6) : [] // Notes row, only when there is a note
-  const H = 946 + (note ? 62 + (noteLines.length - 1) * 30 : 0) + rowH.reduce((a, b) => a + b, 0) + words.length * 30 + 100
+  const noteLines = note ? wrap(probe, note, VW).slice(0, 6) : [] // Notes row, only when there is a note
+  // vertical layout, top to bottom
+  const FY = 352, STEP = 58
+  const fieldsEnd = FY + 5 * STEP + (note ? STEP + (noteLines.length - 1) * 30 : 0)
+  const tTop = fieldsEnd - 16, tBot = tTop + 46 + R, cardB = tBot + 24
+  const totalY = cardB + 92, oy = totalY + 58
+  const H = oy + 185
 
   const c = document.createElement('canvas'); c.width = W * S; c.height = H * S
   const x = c.getContext('2d'); x.scale(S, S)
-  // lavender page with soft waves (purple + gold) under the header and a purple wave at the bottom
-  const PUR = '#7a1f86', GOLD = '#c9a24a'
-  const bgg = x.createLinearGradient(0, 0, 0, H); bgg.addColorStop(0, '#f6e9fa'); bgg.addColorStop(0.5, '#fbf4fd'); bgg.addColorStop(1, '#efdcf5')
+  // page: white to warm cream
+  const bgg = x.createLinearGradient(0, 0, 0, H); bgg.addColorStop(0, '#ffffff'); bgg.addColorStop(0.65, '#fcf8f0'); bgg.addColorStop(1, '#f6ecd9')
   x.fillStyle = bgg; x.fillRect(0, 0, W, H)
-  const lw = x.createLinearGradient(0, 0, W * 0.6, 0); lw.addColorStop(0, 'rgba(140,60,160,0.45)'); lw.addColorStop(1, 'rgba(200,150,220,0.05)')
-  x.fillStyle = lw; x.beginPath(); x.moveTo(0, 205); x.bezierCurveTo(110, 215, 200, 262, W * 0.6, 276); x.bezierCurveTo(W * 0.4, 282, 120, 275, 0, 250); x.closePath(); x.fill()
-  x.strokeStyle = GOLD; x.lineWidth = 3; x.beginPath(); x.moveTo(W * 0.62, 276); x.bezierCurveTo(W * 0.78, 268, W * 0.9, 240, W, 222); x.stroke()
-  x.fillStyle = 'rgba(160,90,185,0.30)'; x.beginPath(); x.moveTo(W * 0.62, 276); x.bezierCurveTo(W * 0.78, 268, W * 0.9, 240, W, 222); x.lineTo(W, 244); x.bezierCurveTo(W * 0.9, 262, W * 0.78, 284, W * 0.62, 276); x.closePath(); x.fill()
-  // white card holding the details
-  const CARD_Y = 296, CARD_B = H - 178
-  rr(x, 14, CARD_Y, W - 28, CARD_B - CARD_Y, 28); x.fillStyle = 'rgba(255,255,255,0.62)'; x.fill(); x.strokeStyle = 'rgba(190,150,210,0.45)'; x.lineWidth = 1.5; x.stroke()
-  if (logo) { x.globalAlpha = 0.11; x.drawImage(logo, W / 2 - 170, 390, 340, 340); x.globalAlpha = 1 }
-  // bottom purple wave
-  const bw = x.createLinearGradient(0, H - 160, 0, H); bw.addColorStop(0, '#9b36a9'); bw.addColorStop(1, '#4a0a5c')
-  x.fillStyle = 'rgba(190,140,215,0.45)'; x.beginPath(); x.moveTo(0, H - 150); x.bezierCurveTo(W * 0.3, H - 185, W * 0.65, H - 120, W, H - 170); x.lineTo(W, H); x.lineTo(0, H); x.closePath(); x.fill()
-  x.fillStyle = bw; x.beginPath(); x.moveTo(0, H - 140); x.bezierCurveTo(W * 0.3, H - 160, W * 0.6, H - 100, W, H - 140); x.lineTo(W, H); x.lineTo(0, H); x.closePath(); x.fill()
-  x.strokeStyle = GOLD; x.lineWidth = 3; x.beginPath(); x.moveTo(0, H - 143); x.bezierCurveTo(W * 0.3, H - 163, W * 0.6, H - 103, W, H - 143); x.stroke()
+  // navy + gold waves beside the title
+  const nv = x.createLinearGradient(0, 190, 0, 280); nv.addColorStop(0, NAVYL); nv.addColorStop(1, NAVYD)
+  x.fillStyle = nv
+  x.beginPath(); x.moveTo(0, 198); x.bezierCurveTo(60, 204, 130, 226, 188, 246); x.bezierCurveTo(130, 262, 60, 274, 0, 270); x.closePath(); x.fill()
+  x.beginPath(); x.moveTo(W, 196); x.bezierCurveTo(W - 70, 204, W - 150, 228, W - 190, 246); x.bezierCurveTo(W - 140, 262, W - 60, 270, W, 264); x.closePath(); x.fill()
+  x.strokeStyle = GOLD; x.lineWidth = 3
+  x.beginPath(); x.moveTo(0, 194); x.bezierCurveTo(60, 200, 130, 222, 188, 242); x.stroke()
+  x.beginPath(); x.moveTo(W, 192); x.bezierCurveTo(W - 70, 200, W - 150, 224, W - 190, 242); x.stroke()
+  x.lineWidth = 1.2; x.beginPath(); x.moveTo(0, 188); x.bezierCurveTo(60, 194, 130, 216, 188, 236); x.stroke()
+  x.beginPath(); x.moveTo(W, 186); x.bezierCurveTo(W - 70, 194, W - 150, 218, W - 190, 236); x.stroke()
+  // white card holding the details and the table
+  const CARD_Y = 298
+  rr(x, 14, CARD_Y, W - 28, cardB - CARD_Y, 26); x.fillStyle = 'rgba(255,255,255,0.8)'; x.fill(); x.strokeStyle = '#d4a94c'; x.lineWidth = 1.8; x.stroke()
+  if (logo) { x.globalAlpha = 0.1; x.drawImage(logo, W / 2 - 150, CARD_Y + 40, 300, 300); x.globalAlpha = 1 }
+  // landscape (mountains + cross), faded into the page at the top
+  if (land) {
+    const lh = Math.round(land.height * W / land.width), top = H - 108 - lh
+    const mk = (w, h) => { const k = document.createElement('canvas'); k.width = w * S; k.height = h * S; const g = k.getContext('2d'); g.scale(S, S); return [k, g] }
+    const [oc, o] = mk(W, lh), [mc, m] = mk(W, lh), [rc, r] = mk(W, lh)
+    o.drawImage(land, 0, 0, W, lh)
+    let g = m.createLinearGradient(0, 0, 0, lh); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.3, 'rgba(0,0,0,0)'); g.addColorStop(0.55, 'rgba(0,0,0,1)'); m.fillStyle = g; m.fillRect(0, 0, W, lh)
+    g = r.createLinearGradient(0, 0, 0, lh); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.12, 'rgba(0,0,0,1)'); r.fillStyle = g; r.fillRect(0, 0, W, lh)
+    r.globalCompositeOperation = 'destination-in'; g = r.createLinearGradient(W * 0.75, 0, W * 0.8, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)'); r.fillStyle = g; r.fillRect(0, 0, W, lh)
+    m.globalCompositeOperation = 'lighter'; m.drawImage(rc, 0, 0, W, lh)
+    o.globalCompositeOperation = 'destination-in'; o.drawImage(mc, 0, 0, W, lh)
+    x.drawImage(oc, 0, top, W, lh)
+  }
+  // navy footer wave with gold edge
+  const fw = x.createLinearGradient(0, H - 130, 0, H); fw.addColorStop(0, NAVYL); fw.addColorStop(1, NAVYD)
+  const wave = (dy) => { x.beginPath(); x.moveTo(0, H - 120 + dy); x.bezierCurveTo(W * 0.3, H - 140 + dy, W * 0.6, H - 84 + dy, W, H - 136 + dy) }
+  wave(0); x.lineTo(W, H); x.lineTo(0, H); x.closePath(); x.fillStyle = fw; x.fill()
+  x.strokeStyle = GOLD; x.lineWidth = 3; wave(-3); x.stroke(); x.lineWidth = 1.2; wave(-9); x.stroke()
 
   x.textBaseline = 'alphabetic'
   const CX = (TX + W - PAD) / 2, AW = W - TX - PAD, NAVY = '#1b2a5c', RED = '#a4232b', GREEN = '#1f6b3a'
@@ -114,70 +161,84 @@ export async function receiptBlob(d) {
   if (logo) { x.save(); x.beginPath(); x.arc(PAD + 74, 109, 74, 0, Math.PI * 2); x.clip(); x.imageSmoothingQuality = 'high'; x.drawImage(logo, PAD, 35, 148, 148); x.restore() }
 
   x.textAlign = 'left'
-  // title: purple pill with gold edge and a line either side
-  const bx = W / 2 - 112, bw2 = 224, by = 232, bh = 46
-  x.strokeStyle = PUR; x.lineWidth = 3; x.beginPath(); x.moveTo(PAD, by + bh / 2); x.lineTo(bx - 12, by + bh / 2); x.moveTo(bx + bw2 + 12, by + bh / 2); x.lineTo(W - PAD, by + bh / 2); x.stroke()
-  const pill = (X, Y, w, h) => { x.beginPath(); x.moveTo(X + 14, Y); x.lineTo(X + w - 14, Y); x.lineTo(X + w, Y + h / 2); x.lineTo(X + w - 14, Y + h); x.lineTo(X + 14, Y + h); x.lineTo(X, Y + h / 2); x.closePath() }
-  const pg = x.createLinearGradient(0, by, 0, by + bh); pg.addColorStop(0, '#9a3aa8'); pg.addColorStop(1, '#4f0b60')
-  pill(bx, by, bw2, bh); x.fillStyle = pg; x.fill(); x.strokeStyle = '#e0b44e'; x.lineWidth = 2.5; x.stroke()
-  x.fillStyle = '#fff'; x.font = `bold 33px Georgia, serif`; x.textAlign = 'center'; x.fillText('Receipt', W / 2, by + 34); x.textAlign = 'left'
+  // leaves in the top-left corner, over the edge of the seal
+  const leaf = (cx, cy, rx, ry, rot, a, b) => { const g = x.createLinearGradient(cx - rx, cy, cx + rx, cy); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.beginPath(); x.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2); x.fill() }
+  leaf(22, 18, 24, 9, 0.95, '#4c7d2c', '#86b04a'); leaf(10, 44, 22, 8, 1.35, '#5f8f3a', '#7aa646'); leaf(44, 9, 20, 7.5, 0.4, '#6a9a3c', '#98c05a')
 
-  let y = 346
-  for (const [k, v] of [['Date', fmtDate(d.donation_date)], ['Receipt No', d.receipt_number], ['Received From', d.received_from || d.donor_name], ['Received By', d.received_by || d.created_by], ['Payment Type', d.payment_type]]) {
-    x.font = `22px ${FONT}`; x.fillStyle = '#333'; x.fillText(`${k} :`, PAD, y)
-    const kw = x.measureText(`${k} :`).width
-    x.font = `bold 24px ${FONT}`; x.fillStyle = '#000'
-    const val = wrap(x, v || '—', W - PAD * 2 - kw - 14)
-    x.fillText(val[0], PAD + kw + 14, y)
-    y += 62
-  }
-  if (note) {
-    x.font = `22px ${FONT}`; x.fillStyle = '#333'; x.fillText('Notes :', PAD, y)
-    const kw = x.measureText('Notes :').width
-    x.font = `bold 24px ${FONT}`; x.fillStyle = '#000'
-    noteLines.forEach((t, i) => x.fillText(t, PAD + kw + 14, y + i * 30))
-    y += 62 + (noteLines.length - 1) * 30
-  }
-  // table: purple header, bordered body
-  y += 8
-  const tTop = y - 30, tH = 48 + rowH.reduce((a, b) => a + b, 0)
-  rr(x, PAD, tTop, W - 2 * PAD, tH, 14); x.fillStyle = 'rgba(255,255,255,0.8)'; x.fill()
-  x.save(); rr(x, PAD, tTop, W - 2 * PAD, tH, 14); x.clip()
-  const hg = x.createLinearGradient(0, tTop, 0, tTop + 48); hg.addColorStop(0, '#8e2a9b'); hg.addColorStop(1, '#5a0f6b'); x.fillStyle = hg; x.fillRect(PAD, tTop, W - 2 * PAD, 48)
-  x.restore()
-  rr(x, PAD, tTop, W - 2 * PAD, tH, 14); x.strokeStyle = PUR; x.lineWidth = 2; x.stroke()
-  x.font = `bold 21px ${FONT}`; x.fillStyle = '#fff'
-  x.fillText('Program', PAD + 20, y); x.fillText('SubProgram', PAD + 20 + colW[0], y); x.textAlign = 'right'; x.fillText('Amount', W - PAD - 14, y); x.textAlign = 'left'
-  y += 18
-  x.fillStyle = '#222'; x.font = `20px ${FONT}`
-  rows.forEach((r, i) => {
-    r.p.forEach((t, j) => x.fillText(t, PAD + 20, y + 38 + j * 28))
-    r.s.forEach((t, j) => x.fillText(t, PAD + 20 + colW[0], y + 38 + j * 28))
-    x.textAlign = 'right'; x.fillText(r.a, W - PAD - 14, y + 38); x.textAlign = 'left'
-    y += rowH[i]
+  // title: navy pill with a gold edge and laurel sprigs
+  const bx = W / 2 - 112, bw2 = 224, by = 232, bh = 46
+  sprig(x, bx - 8, by + bh / 2 + 8, -1, 1.15, GOLD); sprig(x, bx + bw2 + 8, by + bh / 2 + 8, 1, 1.15, GOLD)
+  const pill = (X, Y, w, h) => { x.beginPath(); x.moveTo(X + 16, Y); x.lineTo(X + w - 16, Y); x.lineTo(X + w, Y + h / 2); x.lineTo(X + w - 16, Y + h); x.lineTo(X + 16, Y + h); x.lineTo(X, Y + h / 2); x.closePath() }
+  const pg = x.createLinearGradient(0, by, 0, by + bh); pg.addColorStop(0, NAVYL); pg.addColorStop(1, NAVYD)
+  pill(bx, by, bw2, bh); x.fillStyle = pg; x.fill(); x.strokeStyle = '#e0b44e'; x.lineWidth = 2.5; x.stroke()
+  sprig(x, bx + 26, by + bh / 2 + 6, 1, 0.55, '#e0b44e'); sprig(x, bx + bw2 - 26, by + bh / 2 + 6, -1, 0.55, '#e0b44e')
+  x.fillStyle = '#fff'; x.font = `bold 33px ${SERIF}`; x.textAlign = 'center'; x.fillText('Receipt', W / 2, by + 34); x.textAlign = 'left'
+
+  // details: icon, label, colon, value
+  const fields = [['calendar', 'Date', fmtDate(d.donation_date)], ['doc', 'Receipt No', d.receipt_number], ['person', 'Received From', d.received_from || d.donor_name], ['people', 'Received By', d.received_by || d.created_by], ['rupee', 'Payment Type', d.payment_type]]
+  let y = FY
+  fields.forEach(([ic, k, v], i) => {
+    drawIcon(x, ic, PAD + 30, y - 7, ICON)
+    x.font = `21px ${SERIF}`; x.fillStyle = '#3b2a22'; x.fillText(k, PAD + 60, y)
+    x.fillText(':', PAD + 232, y)
+    let f = 24; const txt = v || '—'
+    for (; f > 14; f -= 0.5) { x.font = `bold ${f}px ${FONT}`; if (x.measureText(txt).width <= VW) break }
+    x.fillStyle = '#000'; x.fillText(txt, VX, y)
+    if (i < fields.length - 1 || note) { x.strokeStyle = 'rgba(201,162,74,0.35)'; x.lineWidth = 1; x.beginPath(); x.moveTo(PAD + 56, y + 21); x.lineTo(W - PAD - 14, y + 21); x.stroke() }
+    y += STEP
   })
-  y += 76
-  const totalFont = `bold 42px ${FONT}`
-  x.font = totalFont
-  const w1 = x.measureText('Total').width, w2 = x.measureText(`₹ ${money(d.amount)}/-`).width, gap = 44
-  const pw2 = w1 + w2 + gap + 70, px0 = (W - pw2) / 2, pcy = y - 15
-  // gold ribbon tails, then the cream pill with a gold edge
-  const rg = x.createLinearGradient(0, pcy - 24, 0, pcy + 24); rg.addColorStop(0, '#f1cf72'); rg.addColorStop(1, '#c9972f'); x.fillStyle = rg
-  x.beginPath(); x.moveTo(px0 - 56, pcy - 20); x.lineTo(px0 + 20, pcy - 20); x.lineTo(px0 + 20, pcy + 20); x.lineTo(px0 - 56, pcy + 20); x.lineTo(px0 - 38, pcy); x.closePath(); x.fill()
-  x.beginPath(); x.moveTo(px0 + pw2 + 56, pcy - 20); x.lineTo(px0 + pw2 - 20, pcy - 20); x.lineTo(px0 + pw2 - 20, pcy + 20); x.lineTo(px0 + pw2 + 56, pcy + 20); x.lineTo(px0 + pw2 + 38, pcy); x.closePath(); x.fill()
-  rr(x, px0, pcy - 36, pw2, 72, 34); x.fillStyle = '#fbf3e3'; x.fill(); x.strokeStyle = '#d3a54a'; x.lineWidth = 2.5; x.stroke()
-  x.textAlign = 'left'; x.fillStyle = '#4a0f5c'; x.fillText('Total', px0 + 35, y)
-  x.strokeStyle = '#c9a24a'; x.lineWidth = 2; x.beginPath(); x.moveTo(px0 + 35 + w1 + gap / 2, pcy - 20); x.lineTo(px0 + 35 + w1 + gap / 2, pcy + 20); x.stroke()
-  x.fillStyle = '#8b1020'; x.fillText(`₹ ${money(d.amount)}/-`, px0 + 35 + w1 + gap, y)
-  x.textAlign = 'center'; x.font = `italic 24px Georgia, serif`; x.fillStyle = '#222'
-  words.forEach((t, i) => x.fillText(t, W / 2, y + 62 + i * 30))
+  if (note) {
+    drawIcon(x, 'doc', PAD + 30, y - 7, ICON)
+    x.font = `21px ${SERIF}`; x.fillStyle = '#3b2a22'; x.fillText('Notes', PAD + 60, y); x.fillText(':', PAD + 232, y)
+    x.font = `bold 24px ${FONT}`; x.fillStyle = '#000'
+    noteLines.forEach((t, i) => x.fillText(t, VX, y + i * 30))
+  }
+
+  // table: navy header with icons, gold-bordered body
+  const tw = W - 2 * PAD, c0 = PAD + colW[0] / 2, c1 = PAD + colW[0] + colW[1] / 2, c2 = PAD + colW[0] + colW[1] + colW[2] / 2
+  rr(x, PAD, tTop, tw, tBot - tTop, 14); x.fillStyle = 'rgba(255,255,255,0.92)'; x.fill()
+  x.save(); rr(x, PAD, tTop, tw, tBot - tTop, 14); x.clip()
+  const hg = x.createLinearGradient(0, tTop, 0, tTop + 46); hg.addColorStop(0, NAVYL); hg.addColorStop(1, NAVYD); x.fillStyle = hg; x.fillRect(PAD, tTop, tw, 46)
+  x.restore()
+  rr(x, PAD, tTop, tw, tBot - tTop, 14); x.strokeStyle = GOLD; x.lineWidth = 1.8; x.stroke()
+  x.font = `bold 20px ${SERIF}`; x.fillStyle = '#fff'
+  for (const [ic, label, cx] of [['book', 'Program', c0], ['layers', 'SubProgram', c1], ['rupee', 'Amount', c2]]) {
+    const w = x.measureText(label).width, sx = cx - (28 + w) / 2
+    drawIcon(x, ic, sx + 11, tTop + 23, '#e8c36a'); x.fillStyle = '#fff'; x.textAlign = 'left'; x.fillText(label, sx + 30, tTop + 30)
+  }
+  x.strokeStyle = 'rgba(232,195,106,0.7)'; x.lineWidth = 1
+  for (const lx of [PAD + colW[0], PAD + colW[0] + colW[1]]) { x.beginPath(); x.moveTo(lx, tTop + 10); x.lineTo(lx, tTop + 36); x.stroke() }
+  x.strokeStyle = 'rgba(201,162,74,0.55)'
+  for (const lx of [PAD + colW[0], PAD + colW[0] + colW[1]]) { x.beginPath(); x.moveTo(lx, tTop + 54); x.lineTo(lx, tBot - 8); x.stroke() }
+  x.fillStyle = '#222'; x.font = `20px ${SERIF}`; x.textAlign = 'center'
+  let ry = tTop + 46
+  rows.forEach((r, i) => {
+    r.p.forEach((t, j) => x.fillText(t, c0, ry + 32 + j * 26))
+    r.s.forEach((t, j) => x.fillText(t, c1, ry + 32 + j * 26))
+    x.fillText(r.a, c2, ry + 32)
+    ry += rowH[i]
+  })
+
+  // total: maroon pill with a gold edge and laurel sprigs
+  const totalTxt = `₹ ${money(d.amount)}/-`
+  let tfs = 40; for (; tfs > 20; tfs -= 1) { x.font = `bold ${tfs}px ${SERIF}`; if (x.measureText('Total').width + x.measureText(totalTxt).width + 110 <= 400) break }
+  x.font = `bold ${tfs}px ${SERIF}`
+  const w1 = x.measureText('Total').width, w2 = x.measureText(totalTxt).width, pw2 = w1 + w2 + 110, px0 = (W - pw2) / 2, pcy = totalY - tfs * 0.35
+  sprig(x, px0 - 4, pcy + 12, -1, 1.35, GOLD); sprig(x, px0 + pw2 + 4, pcy + 12, 1, 1.35, GOLD)
+  const mg = x.createLinearGradient(0, pcy - 36, 0, pcy + 36); mg.addColorStop(0, '#a82147'); mg.addColorStop(1, '#5a0c22')
+  const tp = (X, Y, w, h) => { x.beginPath(); x.moveTo(X + 22, Y); x.lineTo(X + w - 22, Y); x.lineTo(X + w, Y + h / 2); x.lineTo(X + w - 22, Y + h); x.lineTo(X + 22, Y + h); x.lineTo(X, Y + h / 2); x.closePath() }
+  tp(px0, pcy - 36, pw2, 72); x.fillStyle = mg; x.fill(); x.strokeStyle = '#e0b44e'; x.lineWidth = 3; x.stroke()
+  x.textAlign = 'left'; x.fillStyle = '#fff'; x.fillText('Total', px0 + 38, totalY)
+  x.strokeStyle = '#e0b44e'; x.lineWidth = 2; x.beginPath(); x.moveTo(px0 + 38 + w1 + 17, pcy - 24); x.lineTo(px0 + 38 + w1 + 17, pcy + 24); x.stroke()
+  x.fillText(totalTxt, px0 + 38 + w1 + 34, totalY)
+  x.textAlign = 'center'
   // gold ornament
-  const oy = y + 62 + words.length * 30 + 4
-  x.strokeStyle = GOLD; x.lineWidth = 1.5; x.beginPath(); x.moveTo(W / 2 - 150, oy); x.lineTo(W / 2 - 16, oy); x.moveTo(W / 2 + 16, oy); x.lineTo(W / 2 + 150, oy); x.stroke()
-  x.fillStyle = GOLD; x.beginPath(); x.moveTo(W / 2, oy - 7); x.lineTo(W / 2 + 7, oy); x.lineTo(W / 2, oy + 7); x.lineTo(W / 2 - 7, oy); x.fill()
-  x.fillStyle = '#fff'; x.font = `italic bold 32px Georgia, serif`; x.fillText('Thank You For Your Support!', W / 2, H - 44)
-  const tg = x.createLinearGradient(W * 0.2, 0, W * 0.8, 0); tg.addColorStop(0, 'rgba(230,190,90,0)'); tg.addColorStop(0.5, 'rgba(230,190,90,1)'); tg.addColorStop(1, 'rgba(230,190,90,0)')
-  x.fillStyle = tg; x.fillRect(W * 0.2, H - 20, W * 0.6, 3)
+  x.strokeStyle = GOLD; x.lineWidth = 1.5; x.beginPath(); x.moveTo(W / 2 - 130, oy); x.lineTo(W / 2 - 18, oy); x.moveTo(W / 2 + 18, oy); x.lineTo(W / 2 + 130, oy); x.stroke()
+  x.fillStyle = GOLD; x.beginPath(); x.moveTo(W / 2, oy - 8); x.lineTo(W / 2 + 8, oy); x.lineTo(W / 2, oy + 8); x.lineTo(W / 2 - 8, oy); x.fill()
+  // thank-you line on the footer wave
+  x.fillStyle = '#fff'; x.font = `italic bold 33px ${SERIF}`; x.fillText('Thank You For Your Support!', W / 2, H - 38)
+  x.strokeStyle = GOLD; x.lineWidth = 1.5; x.beginPath(); x.moveTo(W / 2 - 150, H - 15); x.lineTo(W / 2 - 12, H - 15); x.moveTo(W / 2 + 12, H - 15); x.lineTo(W / 2 + 150, H - 15); x.stroke()
+  x.fillStyle = GOLD; x.beginPath(); x.moveTo(W / 2, H - 21); x.lineTo(W / 2 + 6, H - 15); x.lineTo(W / 2, H - 9); x.lineTo(W / 2 - 6, H - 15); x.fill()
   x.textAlign = 'left'
 
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Could not create the receipt image.'))), 'image/jpeg', 0.92))
