@@ -1,7 +1,7 @@
 import { db } from './db.js'
 
 // Fixed lists (not editable in Master Data).
-export const INCHARGES = ['T. Vijaya Sankar', 'Mrs. Subitha Sundarraj', 'S. Rivington Jebaraj', 'Priscilla Suganthy Roselin']
+export const INCHARGES = ['Mr. T. Vijaya Sankar', 'Mrs. Subitha Sundarraj', 'Mr. S. Rivington Jebaraj', 'Mrs. Priscilla Suganthy Roselin']
 export const REFERENCE_REQUIRED = ['Cheque', 'DD'] // payment types that need number, date and a scanned copy (matched by name)
 export const FISCAL_YEARS = ['2025-26', '2026-27', '2027-28']
 export const ACCOUNTS = [
@@ -45,8 +45,15 @@ for (const n of ['NRI', 'Foreign National']) {
   if (!(await db.get('SELECT 1 FROM master_items WHERE kind=? AND lower(name)=lower(?)', 'donor_nationality', n))) await ins.run('donor_nationality', n, '')
 }
 await loadNames()
+// Incharge names gained a title. Incharge is stored as plain text on each record, so rename the saved values once (a no-op after that).
+const INCHARGE_RENAMES = [['T. Vijaya Sankar', 'Mr. T. Vijaya Sankar'], ['S. Rivington Jebaraj', 'Mr. S. Rivington Jebaraj'], ['Priscilla Suganthy Roselin', 'Mrs. Priscilla Suganthy Roselin']]
+await db.tx(async (t) => {
+  for (const [from, to] of INCHARGE_RENAMES)
+    for (const tbl of ['users', 'lay_leaders', 'families', 'members', 'organizations', 'programs', 'sub_programs', 'donations', 'collection_boxes', 'box_allocations'])
+      await t.prepare(`UPDATE ${tbl} SET incharge=? WHERE incharge=?`).run(to, from)
+})
 // Lay leaders work under an incharge. They have no login; they only appear as a choice on the donation form.
-const LAY_LEADERS = [['T. Vijaya Sankar', 'Veerapatheeran'], ['T. Vijaya Sankar', 'Sheela Mohanraj'], ['S. Rivington Jebaraj', 'Ramesh Roy'], ['S. Rivington Jebaraj', 'Girija Retnaraj']]
+const LAY_LEADERS = [['Mr. T. Vijaya Sankar', 'Veerapatheeran'], ['Mr. T. Vijaya Sankar', 'Sheela Mohanraj'], ['Mr. S. Rivington Jebaraj', 'Ramesh Roy'], ['Mr. S. Rivington Jebaraj', 'Girija Retnaraj']]
 for (const [i, n] of LAY_LEADERS) {
   if (!(await db.get('SELECT 1 FROM lay_leaders WHERE incharge=? AND name=?', i, n))) await db.prepare('INSERT INTO lay_leaders (incharge, name) VALUES (?,?)').run(i, n)
 }
