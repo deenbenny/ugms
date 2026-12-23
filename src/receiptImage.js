@@ -71,7 +71,7 @@ const drawIcon = (x, name, cx, cy, col) => { x.save(); x.strokeStyle = col; x.fi
 
 export async function receiptBlob(d) {
   const W = 610, S = 2, PAD = 24, FONT = '"Helvetica Neue", Arial, sans-serif', SERIF = 'Georgia, serif', TX = PAD + 164
-  const [logo, land] = await Promise.all([loadImg('/logo.png'), loadImg('/receipt-landscape.jpg')])
+  const logo = await loadImg('/logo.png')
   const probe = document.createElement('canvas').getContext('2d')
   const colW = [216, 208, 138]
   probe.font = `20px ${SERIF}`
@@ -85,9 +85,9 @@ export async function receiptBlob(d) {
   // vertical layout, top to bottom
   const FY = 352, STEP = 58
   const fieldsEnd = FY + 5 * STEP + (note ? STEP + (noteLines.length - 1) * 30 : 0)
-  const tTop = fieldsEnd - 16, tBot = tTop + 46 + R, cardB = tBot + 24
-  const totalY = cardB + 92, oy = totalY + 58
-  const H = oy + 185
+  const tTop = fieldsEnd - 16, tBot = tTop + 46 + R
+  const totalY = tBot + 116, oy = totalY + 58
+  const H = oy + 150, cardB = H - 70 // the card runs down behind the footer wave
 
   const c = document.createElement('canvas'); c.width = W * S; c.height = H * S
   const x = c.getContext('2d'); x.scale(S, S)
@@ -108,22 +108,9 @@ export async function receiptBlob(d) {
   const CARD_Y = 298
   rr(x, 14, CARD_Y, W - 28, cardB - CARD_Y, 26); x.fillStyle = 'rgba(255,255,255,0.8)'; x.fill(); x.strokeStyle = '#d4a94c'; x.lineWidth = 1.8; x.stroke()
   if (logo) { x.globalAlpha = 0.1; x.drawImage(logo, W / 2 - 150, CARD_Y + 40, 300, 300); x.globalAlpha = 1 }
-  // landscape (mountains + cross), faded into the page at the top
-  if (land) {
-    const lh = Math.round(land.height * W / land.width), top = H - 108 - lh
-    const mk = (w, h) => { const k = document.createElement('canvas'); k.width = w * S; k.height = h * S; const g = k.getContext('2d'); g.scale(S, S); return [k, g] }
-    const [oc, o] = mk(W, lh), [mc, m] = mk(W, lh), [rc, r] = mk(W, lh)
-    o.drawImage(land, 0, 0, W, lh)
-    let g = m.createLinearGradient(0, 0, 0, lh); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.3, 'rgba(0,0,0,0)'); g.addColorStop(0.55, 'rgba(0,0,0,1)'); m.fillStyle = g; m.fillRect(0, 0, W, lh)
-    g = r.createLinearGradient(0, 0, 0, lh); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.12, 'rgba(0,0,0,1)'); r.fillStyle = g; r.fillRect(0, 0, W, lh)
-    r.globalCompositeOperation = 'destination-in'; g = r.createLinearGradient(W * 0.75, 0, W * 0.8, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)'); r.fillStyle = g; r.fillRect(0, 0, W, lh)
-    m.globalCompositeOperation = 'lighter'; m.drawImage(rc, 0, 0, W, lh)
-    o.globalCompositeOperation = 'destination-in'; o.drawImage(mc, 0, 0, W, lh)
-    x.drawImage(oc, 0, top, W, lh)
-  }
   // navy footer wave with gold edge
-  const fw = x.createLinearGradient(0, H - 130, 0, H); fw.addColorStop(0, NAVYL); fw.addColorStop(1, NAVYD)
-  const wave = (dy) => { x.beginPath(); x.moveTo(0, H - 120 + dy); x.bezierCurveTo(W * 0.3, H - 140 + dy, W * 0.6, H - 84 + dy, W, H - 136 + dy) }
+  const fw = x.createLinearGradient(0, H - 120, 0, H); fw.addColorStop(0, NAVYL); fw.addColorStop(1, NAVYD)
+  const wave = (dy) => { x.beginPath(); x.moveTo(0, H - 104 + dy); x.bezierCurveTo(W * 0.3, H - 126 + dy, W * 0.6, H - 70 + dy, W, H - 120 + dy) }
   wave(0); x.lineTo(W, H); x.lineTo(0, H); x.closePath(); x.fillStyle = fw; x.fill()
   x.strokeStyle = GOLD; x.lineWidth = 3; wave(-3); x.stroke(); x.lineWidth = 1.2; wave(-9); x.stroke()
 
@@ -146,6 +133,7 @@ export async function receiptBlob(d) {
   let af = 15, addr
   for (;;) { x.font = `${af}px Georgia, serif`; addr = wrap(x, UGMS_ADDRESS, AW); if (addr.length <= 2 || af <= 10) break; af -= 0.5 }
   addr.forEach((t, i) => x.fillText(t, CX, ty + 48 + i * 19))
+  { x.font = `${af}px Georgia, serif`; const px0 = CX - x.measureText(addr[0]).width / 2 - 12, py0 = ty + 48 - 5; x.fillStyle = RED; x.beginPath(); x.arc(px0, py0 - 2, 5, Math.PI, 0); x.lineTo(px0, py0 + 8); x.closePath(); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(px0, py0 - 2, 1.8, 0, Math.PI * 2); x.fill() }
   // contact row: email | phones, each with a red round icon
   const cy = ty + 48 + addr.length * 19 + 8
   const cf = fit(`${UGMS_EMAIL}   |   ${UGMS_PHONES}`, (f) => `${f}px Georgia, serif`, AW - 60, 14)
