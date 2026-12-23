@@ -67,7 +67,7 @@ export const paymentTypes = () => names('payment_type')
 export const recurringTypes = () => names('recurring_type')
 export const magazines = () => names('magazine')
 export const GENDERS = ['Male', 'Female', 'Other']
-export const TITLES = ['Mr.', 'Mrs.', 'Ms.', 'Miss', 'Dr.', 'Rev.', 'Pastor', 'Prof.', 'Er.']
+export const titles = () => names('donor_title')
 export const RELATIONSHIPS = ['Self', 'Spouse', 'Son', 'Daughter', 'Father', 'Mother', 'Brother', 'Sister', 'Other']
 export const countries = () => names('country')
 export const states = () => names('state')
