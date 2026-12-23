@@ -88,7 +88,7 @@ r.get('/families/options', async (req, res) => {
   const conds = [], args = []; scoped(req, 'incharge', conds, args)
   res.json(await db.prepare(`SELECT id, name FROM families ${conds.length ? `WHERE ${conds.join(' AND ')}` : ''} ORDER BY name`).all(...args))
 })
-const FAMILY_COLS = { family_number: 'family_number', name: 'name', region: 'region', nationality: 'nationality', contact: 'contact', incharge: 'incharge', address1: 'address1', address2: 'address2', address3: 'address3', city: 'city', state: 'state', country: 'country', pin_code: 'pin_code', donor_source: 'donor_source', notes: 'notes' }
+const FAMILY_COLS = { family_number: 'family_number', title: 'title', name: "CONCAT_WS(' ', NULLIF(title, ''), name)", region: 'region', nationality: 'nationality', contact: 'contact', incharge: 'incharge', address1: 'address1', address2: 'address2', address3: 'address3', city: 'city', state: 'state', country: 'country', pin_code: 'pin_code', donor_source: 'donor_source', notes: 'notes' }
 r.get('/families', async (req, res) => {
   const { size, offset } = paging(req.query)
   const w = like({ name: 'name', number: 'family_number', phone: 'contact' }, req.query)
@@ -106,7 +106,7 @@ async function familyExtra(b, data, cur = {}) {
   for (const k of ['address1', 'address2', 'address3', 'city']) { data[k] = str(b[k]); if (data[k].length > 200) return { error: 'Address and city can be at most 200 characters.' } }
   data.pin_code = str(b.pin_code)
   if (data.pin_code && !/^[0-9A-Za-z \-]{3,10}$/.test(data.pin_code)) return { error: 'Enter a valid PIN code.' }
-  for (const [k, list, label] of [['country', countries(), 'country'], ['state', states(), 'state'], ['nationality', nationalities(), 'nationality'], ['donor_source', donorSources(), 'donor source']]) {
+  for (const [k, list, label] of [['title', titles(), 'title'], ['country', countries(), 'country'], ['state', states(), 'state'], ['nationality', nationalities(), 'nationality'], ['donor_source', donorSources(), 'donor source']]) {
     data[k] = str(b[k])
     if (data[k] && !list.includes(data[k]) && data[k] !== cur[k]) return { error: `Select a valid ${label}.` }
   }
@@ -116,7 +116,7 @@ async function familyExtra(b, data, cur = {}) {
   if (data.scan_file && data.scan_file !== cur.scan_file && !(await uploadExists(data.scan_file))) return { error: 'The uploaded file was not found. Upload it again.' }
   return {}
 }
-const FAMILY_EXTRA = ['address1', 'address2', 'address3', 'city', 'country', 'state', 'pin_code', 'nationality', 'donor_source', 'notes', 'scan_file']
+const FAMILY_EXTRA = ['title', 'address1', 'address2', 'address3', 'city', 'country', 'state', 'pin_code', 'nationality', 'donor_source', 'notes', 'scan_file']
 r.post('/families', async (req, res) => {
   const { data, error } = parse(req.body || {})
   if (error) return bad(res, error)
@@ -129,8 +129,8 @@ r.post('/families', async (req, res) => {
       .run(`TMP${Date.now()}${Math.random()}`, data.name, data.region, data.contact, data.no_mobile, data.incharge, data.communicate, req.user.email, data.lay_leader, ...FAMILY_EXTRA.map((k) => data[k]))
     const fid = Number(info.lastInsertRowid)
     await t.prepare('UPDATE families SET family_number=? WHERE id=?').run(await nextNumber(t, 'families', 'family_number', 'UFM'), fid)
-    const m = await t.prepare('INSERT INTO members (donor_number,family_id,name,first_name,contact,no_mobile,incharge,lay_leader,communicate,membership_date,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-      .run(`TMP${Date.now()}${Math.random()}`, fid, data.name, data.name, data.contact, data.no_mobile, data.incharge, data.lay_leader, data.communicate, today(), req.user.email)
+    const m = await t.prepare('INSERT INTO members (donor_number,family_id,name,first_name,title,contact,no_mobile,incharge,lay_leader,communicate,membership_date,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(`TMP${Date.now()}${Math.random()}`, fid, data.name, data.name, data.title, data.contact, data.no_mobile, data.incharge, data.lay_leader, data.communicate, today(), req.user.email)
     const mid = Number(m.lastInsertRowid)
     await t.prepare('UPDATE members SET donor_number=? WHERE id=?').run(await nextNumber(t, 'members', 'donor_number', 'UM'), mid)
     return { id: fid, member_id: mid }
@@ -153,6 +153,7 @@ r.put('/families/:id', async (req, res) => {
     // A change to the family flows to its members, but only where the member still had the family's old value: details a member
     // has set for themselves (their own phone number, a different name) are left alone.
     if (data.name !== old.name) await t.prepare('UPDATE members SET first_name=CASE WHEN first_name=? THEN ? ELSE first_name END, name=? WHERE family_id=? AND name=?').run(old.name, data.name, data.name, n, old.name)
+    if (data.title !== old.title) await t.prepare("UPDATE members SET title=? WHERE family_id=? AND name=? AND (title=? OR title='')").run(data.title, n, data.name, old.title || '')
     if (data.contact !== old.contact || data.no_mobile !== old.no_mobile) await t.prepare('UPDATE members SET contact=?, no_mobile=? WHERE family_id=? AND contact=? AND no_mobile=?').run(data.contact, data.no_mobile, n, old.contact, old.no_mobile)
     if (data.incharge !== old.incharge) await t.prepare('UPDATE members SET incharge=? WHERE family_id=? AND incharge=?').run(data.incharge, n, old.incharge)
     if (data.lay_leader !== old.lay_leader) await t.prepare('UPDATE members SET lay_leader=? WHERE family_id=? AND lay_leader=?').run(data.lay_leader, n, old.lay_leader)

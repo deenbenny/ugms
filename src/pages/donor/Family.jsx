@@ -6,9 +6,9 @@ import { FileField } from '../../components/ui2'
 import { ListPage, RoundBtn, Modal, Field, inputCls, Select, PhoneField, CommunicateField, FormFooter } from '../../components/ui'
 
 function FamilyForm({ row, onClose, onSaved }) {
-  const { scope, regions, incharges, donationIncharges = [], countries = [], states = [], nationalities = [], donorSources = [] } = useLookups()
+  const { scope, regions, incharges, donationIncharges = [], titles = [], countries = [], states = [], nationalities = [], donorSources = [] } = useLookups()
   const [f, setF] = useState({ name: row?.name || '', region: row?.region || '', contact: row?.contact || '', no_mobile: !!row?.no_mobile, incharge: row?.lay_leader ? `${row.incharge}_LL_${row.lay_leader}` : (row?.incharge || ''), communicate: row ? !!row.communicate : true,
-    address1: row?.address1 || '', address2: row?.address2 || '', address3: row?.address3 || '', city: row?.city || '', country: row?.country || '', state: row?.state || '', pin_code: row?.pin_code || '',
+    title: row?.title || '', address1: row?.address1 || '', address2: row?.address2 || '', address3: row?.address3 || '', city: row?.city || '', country: row?.country || '', state: row?.state || '', pin_code: row?.pin_code || '',
     nationality: row?.nationality || '', donor_source: row?.donor_source || '', notes: row?.notes || '', scan_file: row?.scan_file || '' })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -25,6 +25,7 @@ function FamilyForm({ row, onClose, onSaved }) {
         <div className="p-4 grid md:grid-cols-2 gap-x-6">
           <Field label="Family Name:" required><input className={inputCls} placeholder="Enter Family Name" value={f.name} onChange={(e) => set('name')(e.target.value)} autoFocus /></Field>
           {row ? <Field label="Family Number"><input className={inputCls} value={row.family_number || ''} disabled readOnly /></Field> : <div />}
+          <Field label="Donor Title:"><Select value={f.title} onChange={set('title')} options={titles} placeholder="Select Title" /></Field>
           <Field label="Address1:"><input className={inputCls} placeholder="Enter Address1" value={f.address1} onChange={(e) => set('address1')(e.target.value)} /></Field>
           <Field label="Address2"><input className={inputCls} placeholder="Enter Address2" value={f.address2} onChange={(e) => set('address2')(e.target.value)} /></Field>
           <Field label="Address3"><input className={inputCls} placeholder="Enter Address3" value={f.address3} onChange={(e) => set('address3')(e.target.value)} /></Field>
@@ -89,7 +90,8 @@ export default function Family() {
         searchOptions={[['name', 'Name'], ['number', 'Family Number'], ['phone', 'Phone Number']]}
         columns={[
           { key: 'family_number', label: 'Family Number' },
-          { key: 'name', label: 'Family Name' },
+          { key: 'name', label: 'Family Name', render: (r) => [r.title, r.name].filter(Boolean).join(' ') },
+          { key: 'title', label: 'Title', default: false },
           { key: 'region', label: 'Family Region' },
           { key: 'nationality', label: 'Donor Nationality' },
           { key: 'contact', label: 'Contact', default: false, render: (r) => (r.contact ? `+91-${r.contact}` : '') },
