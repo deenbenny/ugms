@@ -25,9 +25,9 @@ r.get('/uploads/:file', async (req, res) => {
 
 /* ---------- Donations ---------- */
 const DON_FROM = `FROM donations d LEFT JOIN members m ON m.id=d.member_id LEFT JOIN families f ON f.id=m.family_id LEFT JOIN organizations o ON o.id=d.organization_id`
-const DON_COLS = `d.*, COALESCE(m.name, o.name) AS donor_name, m.title AS donor_title, COALESCE(f.region, o.region) AS region, CASE WHEN d.member_id IS NOT NULL THEN 'Member' ELSE 'Organization' END AS source,
+const DON_COLS = `d.*, CONCAT_WS(' ', NULLIF(m.title, ''), COALESCE(m.name, o.name)) AS donor_name, COALESCE(f.region, o.region) AS region, CASE WHEN d.member_id IS NOT NULL THEN 'Member' ELSE 'Organization' END AS source,
   (SELECT STRING_AGG(sp.name, ', ') FROM donation_lines l JOIN sub_programs sp ON sp.id=l.sub_program_id WHERE l.donation_id=d.id) AS sub_programs`
-const DON_FILTERS = { receipt_number: 'd.receipt_number', donation_date: 'd.donation_date', donor_name: 'COALESCE(m.name, o.name)', sub_programs: '(SELECT STRING_AGG(sp.name, \', \') FROM donation_lines l JOIN sub_programs sp ON sp.id=l.sub_program_id WHERE l.donation_id=d.id)',
+const DON_FILTERS = { receipt_number: 'd.receipt_number', donation_date: 'd.donation_date', donor_name: "CONCAT_WS(' ', NULLIF(m.title, ''), COALESCE(m.name, o.name))", sub_programs: '(SELECT STRING_AGG(sp.name, \', \') FROM donation_lines l JOIN sub_programs sp ON sp.id=l.sub_program_id WHERE l.donation_id=d.id)',
   collection_box: "CASE WHEN d.collection_box=1 THEN 'Yes' ELSE 'No' END", payment_type: 'd.payment_type', cheque_date: 'd.cheque_date', created_by: 'd.created_by', amount: '(d.amount_paise / 100.0)', status: 'd.status',
   region: 'COALESCE(f.region, o.region)', notes: 'd.notes', incharge: 'd.incharge', reference_no: 'd.reference_no' }
 const donOut = (x) => ({ ...x, amount: asRupees(x.amount_paise), collection_box: !!x.collection_box })
@@ -118,7 +118,7 @@ r.get('/donations', async (req, res) => {
   scoped(req, 'd.incharge', conds, args)
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c ${DON_FROM} ${where}`).get(...args)).c
-  const sortBy = orderBy(req.query, { receipt_number: 'd.receipt_number', donation_date: 'd.donation_date', donor_name: 'lower(COALESCE(m.name, o.name))', sub_programs: 'sub_programs', collection_box: 'd.collection_box', payment_type: 'lower(d.payment_type)', cheque_date: 'd.cheque_date', created_by: 'lower(d.created_by)', amount: 'd.amount_paise', status: 'd.status', region: 'lower(COALESCE(f.region, o.region))', notes: 'lower(d.notes)' }, 'd.id ASC', 'd.id ASC')
+  const sortBy = orderBy(req.query, { receipt_number: 'd.receipt_number', donation_date: 'd.donation_date', donor_name: "lower(CONCAT_WS(' ', NULLIF(m.title, ''), COALESCE(m.name, o.name)))", sub_programs: 'sub_programs', collection_box: 'd.collection_box', payment_type: 'lower(d.payment_type)', cheque_date: 'd.cheque_date', created_by: 'lower(d.created_by)', amount: 'd.amount_paise', status: 'd.status', region: 'lower(COALESCE(f.region, o.region))', notes: 'lower(d.notes)' }, 'd.id ASC', 'd.id ASC')
   res.json({ total, rows: (await db.prepare(`SELECT ${DON_COLS} ${DON_FROM} ${where} ORDER BY ${sortBy} LIMIT ? OFFSET ?`).all(...args, size, offset)).map(donOut) })
 })
 r.get('/donations/:id', async (req, res) => {
@@ -131,7 +131,7 @@ r.get('/donations/:id', async (req, res) => {
   // the incharge's name carries a title (Mr./Mrs.); use it when the user's own name is that incharge without the title
   const titled = u?.incharge && u?.name && u.incharge !== u.name && u.incharge.endsWith(` ${u.name}`) ? u.incharge : ''
   const received_by = titled || u?.name || String(d.created_by || '').split('@')[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
-  res.json({ ...donOut(d), received_by, received_from: [d.donor_title, d.donor_name].filter(Boolean).join(' '), donor_id: d.member_id ?? d.organization_id, lines, deposited: !!await db.prepare('SELECT 1 FROM deposit_items WHERE donation_id=?').get(n) })
+  res.json({ ...donOut(d), received_by, received_from: d.donor_name, donor_id: d.member_id ?? d.organization_id, lines, deposited: !!await db.prepare('SELECT 1 FROM deposit_items WHERE donation_id=?').get(n) })
 })
 r.post('/donations', async (req, res) => {
   const { data, error } = await parseDonation(req.body || {}); if (error) return bad(res, error)
