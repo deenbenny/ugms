@@ -127,8 +127,10 @@ r.get('/donations/:id', async (req, res) => {
   if (!d || (req.scope != null && d.incharge !== req.scope)) return bad(res, 'Not found', 404)
   const lines = (await db.prepare(`SELECT l.sub_program_id, l.amount_paise, s.name AS sub_program, s.program_id, p.name AS program FROM donation_lines l JOIN sub_programs s ON s.id=l.sub_program_id JOIN programs p ON p.id=s.program_id WHERE l.donation_id=? ORDER BY l.id`).all(n))
     .map((l) => ({ ...l, amount: asRupees(l.amount_paise) }))
-  const u = await db.prepare('SELECT name FROM users WHERE email=?').get(d.created_by)
-  const received_by = u?.name || String(d.created_by || '').split('@')[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
+  const u = await db.prepare('SELECT name, incharge FROM users WHERE email=?').get(d.created_by)
+  // the incharge's name carries a title (Mr./Mrs.); use it when the user's own name is that incharge without the title
+  const titled = u?.incharge && u?.name && u.incharge !== u.name && u.incharge.endsWith(` ${u.name}`) ? u.incharge : ''
+  const received_by = titled || u?.name || String(d.created_by || '').split('@')[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
   res.json({ ...donOut(d), received_by, received_from: [d.donor_title, d.donor_name].filter(Boolean).join(' '), donor_id: d.member_id ?? d.organization_id, lines, deposited: !!await db.prepare('SELECT 1 FROM deposit_items WHERE donation_id=?').get(n) })
 })
 r.post('/donations', async (req, res) => {

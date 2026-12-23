@@ -53,7 +53,10 @@ export async function receiptBlob(d) {
   const rows = d.lines.map((l) => ({ p: wrap(probe, l.program, colW[0] - 10), s: wrap(probe, l.sub_program, colW[1] - 10), a: money(l.amount) }))
   const rowH = rows.map((r) => Math.max(r.p.length, r.s.length) * 28 + 20)
   const words = wrap(probe, rupeesInWords(d.amount), W - 2 * PAD)
-  const H = 946 + rowH.reduce((a, b) => a + b, 0) + words.length * 30 + 190
+  const note = String(d.notes || '').replace(/\s+/g, ' ').trim()
+  probe.font = `bold 24px ${FONT}`
+  const noteLines = note ? wrap(probe, note, W - PAD * 2 - 100 - 14).slice(0, 6) : [] // Notes row, only when there is a note
+  const H = 946 + (note ? 62 + (noteLines.length - 1) * 30 : 0) + rowH.reduce((a, b) => a + b, 0) + words.length * 30 + 190
 
   const c = document.createElement('canvas'); c.width = W * S; c.height = H * S
   const x = c.getContext('2d'); x.scale(S, S)
@@ -111,6 +114,13 @@ export async function receiptBlob(d) {
     const val = wrap(x, v || '—', W - PAD * 2 - kw - 14)
     x.fillText(val[0], PAD + kw + 14, y)
     y += 62
+  }
+  if (note) {
+    x.font = `22px ${FONT}`; x.fillStyle = '#333'; x.fillText('Notes :', PAD, y)
+    const kw = x.measureText('Notes :').width
+    x.font = `bold 24px ${FONT}`; x.fillStyle = '#000'
+    noteLines.forEach((t, i) => x.fillText(t, PAD + kw + 14, y + i * 30))
+    y += 62 + (noteLines.length - 1) * 30
   }
   // table
   y += 8
