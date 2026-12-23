@@ -7,7 +7,7 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { db } from './db.js'
 import { JWT_SECRET, PORT, HOST } from './config.js'
-import { requireAuth } from './auth.js'
+import { requireAuth, BOOT_ID } from './auth.js'
 import { guard, roleOf, canMaster, canDelete, canApprove, BOX_ENABLED } from './permissions.js'
 import donors from './donors.js'
 import programs from './programs.js'
@@ -47,7 +47,7 @@ app.post('/api/auth/login', async (req, res) => {
     return res.status(401).json({ error: 'Invalid email or password.' })
   }
   fails.delete(req.ip)
-  const token = jwt.sign({ sub: user.id, email: user.email, name: user.name }, JWT_SECRET, { expiresIn: remember ? '30d' : '8h' })
+  const token = jwt.sign({ sub: user.id, email: user.email, name: user.name, boot: BOOT_ID }, JWT_SECRET, { expiresIn: remember ? '30d' : '8h' })
   res.json({ token, user: { email: user.email, name: user.name, role: roleOf(user.email) } })
 })
 
