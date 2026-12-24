@@ -44,6 +44,18 @@ export async function loadNames() {
 for (const n of ['NRI', 'Foreign National']) {
   if (!(await db.get('SELECT 1 FROM master_items WHERE kind=? AND lower(name)=lower(?)', 'donor_nationality', n))) await ins.run('donor_nationality', n, '')
 }
+// Denomination, Relationship and Education used to be fixed lists: add their old values, and any already saved on a member, to Master Data once so existing records stay valid.
+const OLD_LISTS = {
+  denomination: ['Pentecost', 'CSI', 'Catholic', 'Lutheran', 'Baptist', 'Brethren', 'Methodist', 'Other'],
+  relationship: ['Self', 'Spouse', 'Son', 'Daughter', 'Father', 'Mother', 'Brother', 'Sister', 'Other'],
+  education: ['Below 10th', '10th', '12th', 'Diploma', 'Graduate', 'Post Graduate', 'Doctorate', 'Other'],
+}
+for (const [kind, olds] of Object.entries(OLD_LISTS)) {
+  const used = (await db.all(`SELECT DISTINCT ${kind} AS n FROM members WHERE ${kind} <> ''`)).map((r) => r.n) // kind is a fixed key above
+  for (const n of [...olds, ...used]) {
+    if (!(await db.get('SELECT 1 FROM master_items WHERE kind=? AND lower(name)=lower(?)', kind, n))) await ins.run(kind, n, '')
+  }
+}
 await loadNames()
 // Incharge names gained a title. Incharge is stored as plain text on each record, so rename the saved values once (a no-op after that).
 const INCHARGE_RENAMES = [['T. Vijaya Sankar', 'Mr. T. Vijaya Sankar'], ['S. Rivington Jebaraj', 'Mr. S. Rivington Jebaraj'], ['Priscilla Suganthy Roselin', 'Mrs. Priscilla Suganthy Roselin']]
@@ -75,11 +87,11 @@ export const recurringTypes = () => names('recurring_type')
 export const magazines = () => names('magazine')
 export const GENDERS = ['Male', 'Female', 'Other']
 export const titles = () => names('donor_title')
-export const RELATIONSHIPS = ['Self', 'Spouse', 'Son', 'Daughter', 'Father', 'Mother', 'Brother', 'Sister', 'Other']
+export const relationships = () => names('relationship')
 export const countries = () => names('country')
 export const states = () => names('state')
 export const donorSources = () => names('donor_source')
 export const nationalities = () => names('donor_nationality')
-export const DENOMINATIONS = ['Pentecost', 'CSI', 'Catholic', 'Lutheran', 'Baptist', 'Brethren', 'Methodist', 'Other']
-export const EDUCATIONS = ['Below 10th', '10th', '12th', 'Diploma', 'Graduate', 'Post Graduate', 'Doctorate', 'Other']
+export const denominations = () => names('denomination')
+export const educations = () => names('education')
 export const contactTypes = () => names('contact_type')
