@@ -65,7 +65,7 @@ await db.tx(async (t) => {
       await t.prepare(`UPDATE ${tbl} SET incharge=? WHERE incharge=?`).run(to, from)
 })
 // Lay leaders work under an incharge. They have no login; they only appear as a choice on the donation form.
-const LAY_LEADERS = [['Mr. T. Vijaya Sankar', 'Veerapatheeran'], ['Mr. T. Vijaya Sankar', 'Sheela Mohanraj'], ['Mr. S. Rivington Jebaraj', 'Ramesh Roy'], ['Mr. S. Rivington Jebaraj', 'Girija Retnaraj']]
+const LAY_LEADERS = [['Mr. T. Vijaya Sankar', 'Veerapatheeran'], ['Mr. T. Vijaya Sankar', 'Sheela Mohanraj'], ['Mr. T. Vijaya Sankar', 'Vijila Nesa Malar'], ['Mr. T. Vijaya Sankar', 'Jenifer Vijay'], ['Mr. S. Rivington Jebaraj', 'Ramesh Roy'], ['Mr. S. Rivington Jebaraj', 'Girija Retnaraj']]
 for (const [i, n] of LAY_LEADERS) {
   if (!(await db.get('SELECT 1 FROM lay_leaders WHERE incharge=? AND name=?', i, n))) await db.prepare('INSERT INTO lay_leaders (incharge, name) VALUES (?,?)').run(i, n)
 }
