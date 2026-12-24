@@ -105,9 +105,15 @@ r.get('/reports/donation', async (req, res) => {
   const w = c.join(' AND ')
   let rows, columns
   if (tab === 'donor') {
-    rows = await q(`SELECT d.receipt_number, d.donation_date AS date, ${DNUM} AS donor_number, ${DONOR} AS donor, d.payment_type, d.incharge, d.amount_paise AS amount
+    rows = await q(`SELECT d.receipt_number, d.donation_date AS date, ${DNUM} AS donor_number, ${DONOR} AS donor,
+      CASE WHEN d.member_id IS NOT NULL THEN CONCAT_WS(', ', NULLIF(f.address1, ''), NULLIF(f.address2, ''), NULLIF(f.address3, ''), NULLIF(f.city, ''), NULLIF(f.state, ''), NULLIF(f.pin_code, ''))
+        ELSE CONCAT_WS(', ', NULLIF(o.address, ''), NULLIF(o.city, '')) END AS address,
+      COALESCE(m.contact, o.contact) AS phone, COALESCE(m.email, o.email) AS email,
+      (SELECT STRING_AGG(DISTINCT p.name, ', ') FROM donation_lines l JOIN sub_programs sp ON sp.id=l.sub_program_id JOIN programs p ON p.id=sp.program_id WHERE l.donation_id=d.id) AS program,
+      (SELECT STRING_AGG(DISTINCT sp.name, ', ') FROM donation_lines l JOIN sub_programs sp ON sp.id=l.sub_program_id WHERE l.donation_id=d.id) AS sub_program,
+      d.payment_type, d.incharge, d.amount_paise AS amount
       FROM donations d ${JOIN_D} WHERE ${w} ORDER BY d.donation_date DESC, d.id DESC LIMIT ?`, a)
-    columns = [col('receipt_number', 'Receipt No'), col('date', 'Date'), col('donor_number', 'Donor No'), col('donor', 'Donor'), col('payment_type', 'Payment Type'), col('incharge', 'Incharge'), money('amount', 'Amount')]
+    columns = [col('receipt_number', 'Receipt No'), col('date', 'Date'), col('donor_number', 'Donor No'), col('donor', 'Donor'), col('address', 'Address'), col('phone', 'Phone'), col('email', 'Email'), col('program', 'Program'), col('sub_program', 'Sub Program'), col('payment_type', 'Payment Method'), col('incharge', 'Incharge'), money('amount', 'Amount')]
   } else if (tab === 'program') {
     const pid = Number(req.query.program_id); if (pid > 0) { c.push('p.id=?'); a.push(pid) }
     rows = await q(`SELECT p.name AS program, sp.name AS sub_program, COUNT(DISTINCT d.id) AS count, SUM(l.amount_paise) AS amount
