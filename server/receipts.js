@@ -186,6 +186,13 @@ r.delete('/donations/:id', async (req, res) => {
 /* ---------- Deposits ---------- */
 const DEP_COLS = 'dp.*'
 const depOut = (x) => ({ ...x, amount: asRupees(x.amount_paise), user: x.created_by })
+// A scoped login sees only the deposits made up entirely of its own incharge's receipts (admins see all; '' = no incharge linked, sees none).
+const depScope = (req, conds, args) => {
+  if (req.scope == null) return
+  if (!req.scope) return void conds.push('1=0')
+  conds.push('EXISTS (SELECT 1 FROM deposit_items i WHERE i.deposit_id=dp.id)')
+  conds.push('NOT EXISTS (SELECT 1 FROM deposit_items i JOIN donations dd ON dd.id=i.donation_id WHERE i.deposit_id=dp.id AND dd.incharge<>?)'); args.push(req.scope)
+}
 r.get('/deposits', async (req, res) => {
   const { size, offset } = paging(req.query)
   const conds = [], args = []
@@ -197,13 +204,15 @@ r.get('/deposits', async (req, res) => {
   if (isDate(req.query.to)) { conds.push('dp.deposit_date <= ?'); args.push(req.query.to) }
   if (['Pending', 'Approved'].includes(req.query.status)) { conds.push('dp.status = ?'); args.push(req.query.status) }
   if (str(req.query.user)) { conds.push('dp.created_by = ?'); args.push(str(req.query.user)) }
+  depScope(req, conds, args)
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c FROM deposits dp ${where}`).get(...args)).c
   res.json({ total, rows: (await db.prepare(`SELECT ${DEP_COLS} FROM deposits dp ${where} ORDER BY dp.id ASC LIMIT ? OFFSET ?`).all(...args, size, offset)).map(depOut) })
 })
 r.get('/deposits/:id', async (req, res) => {
   const n = idParam(req, res); if (n === null) return
-  const d = await db.prepare('SELECT * FROM deposits WHERE id=?').get(n)
+  const dc = ['dp.id=?'], da = [n]; depScope(req, dc, da)
+  const d = await db.prepare(`SELECT dp.* FROM deposits dp WHERE ${dc.join(' AND ')}`).get(...da)
   if (!d) return bad(res, 'Not found', 404)
   const items = (await db.prepare(`SELECT ${DON_COLS} ${DON_FROM} JOIN deposit_items i ON i.donation_id=d.id WHERE i.deposit_id=? ORDER BY d.id`).all(n)).map(donOut)
   res.json({ ...depOut(d), items })
