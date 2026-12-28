@@ -249,6 +249,9 @@ CREATE TABLE IF NOT EXISTS deposit_items (
   deposit_id INTEGER NOT NULL REFERENCES deposits(id) ON DELETE CASCADE,
   donation_id INTEGER NOT NULL UNIQUE REFERENCES donations(id)
 );
+-- A donation can be in only one live (Pending or Approved) deposit; a rejected or disabled deposit keeps its rows but frees the donations (checked in the deposit routes).
+ALTER TABLE deposit_items DROP CONSTRAINT IF EXISTS deposit_items_donation_id_key;
+CREATE INDEX IF NOT EXISTS deposit_items_donation_idx ON deposit_items (donation_id);
 CREATE TABLE IF NOT EXISTS events (
   id ${ID},
   title TEXT NOT NULL,

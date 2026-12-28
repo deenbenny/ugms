@@ -99,7 +99,7 @@ export async function insertDonation(t, d, user, status = 'Pending') {
 const dup = (res, e) => (/UNIQUE/.test(e.message) ? bad(res, 'That receipt number already exists.', 409) : (() => { throw e })())
 
 r.get('/donations/available', async (req, res) => {
-  const conds = ["d.status='Approved'", 'd.id NOT IN (SELECT donation_id FROM deposit_items)'], args = []
+  const conds = ["d.status='Approved'", "d.id NOT IN (SELECT i.donation_id FROM deposit_items i JOIN deposits dp ON dp.id=i.deposit_id WHERE dp.status IN ('Pending','Approved'))"], args = []
   if (paymentTypes().includes(req.query.payment_type)) { conds.push('d.payment_type=?'); args.push(req.query.payment_type) }
   if (str(req.query.user)) { conds.push('d.created_by=?'); args.push(str(req.query.user)) }
   const q = like({ q: 'd.receipt_number' }, { q: req.query.q })
@@ -134,7 +134,7 @@ r.get('/donations/:id', async (req, res) => {
   // the incharge's name carries a title (Mr./Mrs.); use it when the user's own name is that incharge without the title
   const titled = u?.incharge && u?.name && u.incharge !== u.name && u.incharge.endsWith(` ${u.name}`) ? u.incharge : ''
   const received_by = titled || u?.name || String(d.created_by || '').split('@')[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
-  res.json({ ...donOut(d), received_by, received_from: d.donor_name, donor_id: d.member_id ?? d.organization_id, lines, deposited: !!await db.prepare('SELECT 1 FROM deposit_items WHERE donation_id=?').get(n) })
+  res.json({ ...donOut(d), received_by, received_from: d.donor_name, donor_id: d.member_id ?? d.organization_id, lines, deposited: !!await db.prepare(`SELECT 1 WHERE ? IN (SELECT i.donation_id FROM deposit_items i JOIN deposits dp ON dp.id=i.deposit_id WHERE dp.status IN ('Pending','Approved'))`).get(n) })
 })
 r.post('/donations', async (req, res) => {
   const { data, error } = await parseDonation(req.body || {}); if (error) return bad(res, error)
@@ -176,7 +176,7 @@ r.patch('/donations/:id/reject', async (req, res) => {
 })
 r.patch('/donations/:id/disable', async (req, res) => {
   const n = idParam(req, res); if (n === null) return
-  if (await db.prepare('SELECT 1 FROM deposit_items WHERE donation_id=?').get(n)) return bad(res, 'This receipt is part of a deposit. Delete the deposit first.', 409)
+  if (await db.prepare(`SELECT 1 WHERE ? IN (SELECT i.donation_id FROM deposit_items i JOIN deposits dp ON dp.id=i.deposit_id WHERE dp.status IN ('Pending','Approved'))`).get(n)) return bad(res, 'This receipt is part of a deposit. Delete or disable the deposit first.', 409)
   const i = await db.prepare("UPDATE donations SET status='Disabled' WHERE id=? AND status='Approved'").run(n)
   i.changes ? res.json({ ok: true }) : bad(res, 'Only approved donations can be disabled.', 409)
 })
@@ -205,7 +205,7 @@ r.get('/deposits', async (req, res) => {
   colFilters({ deposit_number: 'dp.deposit_number', deposit_date: 'dp.deposit_date', reference: 'dp.reference', account_name: 'dp.account_name', bank: 'dp.bank', payment_type: 'dp.payment_type', user: USER_P, amount: '(dp.amount_paise / 100.0)', status: 'dp.status', description: 'dp.description' }, req.query, conds, args)
   if (isDate(req.query.from)) { conds.push('dp.deposit_date >= ?'); args.push(req.query.from) }
   if (isDate(req.query.to)) { conds.push('dp.deposit_date <= ?'); args.push(req.query.to) }
-  if (['Pending', 'Approved'].includes(req.query.status)) { conds.push('dp.status = ?'); args.push(req.query.status) }
+  if (['Pending', 'Approved', 'Rejected', 'Disabled'].includes(req.query.status)) { conds.push('dp.status = ?'); args.push(req.query.status) }
   if (str(req.query.user)) { conds.push('dp.created_by = ?'); args.push(str(req.query.user)) }
   depScope(req, conds, args)
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
@@ -234,7 +234,9 @@ r.post('/deposits', async (req, res) => {
   if (scan && !(await uploadExists(scan))) return bad(res, 'The uploaded file was not found. Upload it again.')
   try {
     const out = await db.tx(async (t) => {
+      await t.prepare('SELECT pg_advisory_xact_lock(?)').get(7104)
       const marks = ids.map(() => '?').join(',')
+      if (await t.prepare(`SELECT 1 FROM deposit_items i JOIN deposits dp ON dp.id=i.deposit_id WHERE dp.status IN ('Pending','Approved') AND i.donation_id IN (${marks})`).get(...ids)) throw Object.assign(new Error('A selected donation is already in a deposit.'), { status: 409 })
       const rows = await t.prepare(`SELECT id, status, payment_type, amount_paise FROM donations WHERE id IN (${marks})`).all(...ids)
       if (rows.length !== ids.length) throw Object.assign(new Error('A selected donation no longer exists.'), { status: 409 })
       if (rows.some((x) => x.status !== 'Approved')) throw Object.assign(new Error('Only approved donations can be deposited.'), { status: 409 })
@@ -258,8 +260,21 @@ r.post('/deposits', async (req, res) => {
 })
 r.patch('/deposits/:id/approve', async (req, res) => {
   const n = idParam(req, res); if (n === null) return
-  const i = await db.prepare(`UPDATE deposits SET status='Approved', approved_by=?, approved_at=${NOW} WHERE id=? AND status='Pending'`).run(req.user.email, n)
-  i.changes ? res.json({ ok: true }) : bad(res, 'Only pending deposits can be approved.', 409)
+  // A disabled deposit can be approved again, unless one of its donations has been put in another deposit meanwhile.
+  const clash = await db.prepare(`SELECT 1 FROM deposit_items i JOIN deposits dp ON dp.id=i.deposit_id WHERE dp.id<>? AND dp.status IN ('Pending','Approved') AND i.donation_id IN (SELECT donation_id FROM deposit_items WHERE deposit_id=?)`).get(n, n)
+  if (clash) return bad(res, 'A donation of this deposit is already in another deposit.', 409)
+  const i = await db.prepare(`UPDATE deposits SET status='Approved', approved_by=?, approved_at=${NOW} WHERE id=? AND status IN ('Pending','Disabled')`).run(req.user.email, n)
+  i.changes ? res.json({ ok: true }) : bad(res, 'Only pending or disabled deposits can be approved.', 409)
+})
+r.patch('/deposits/:id/reject', async (req, res) => {
+  const n = idParam(req, res); if (n === null) return
+  const i = await db.prepare("UPDATE deposits SET status='Rejected' WHERE id=? AND status='Pending'").run(n) // its donations become available for deposit again
+  i.changes ? res.json({ ok: true }) : bad(res, 'Only pending deposits can be rejected.', 409)
+})
+r.patch('/deposits/:id/disable', async (req, res) => {
+  const n = idParam(req, res); if (n === null) return
+  const i = await db.prepare("UPDATE deposits SET status='Disabled' WHERE id=? AND status='Approved'").run(n) // no longer counts as deposited; its donations become available again
+  i.changes ? res.json({ ok: true }) : bad(res, 'Only approved deposits can be disabled.', 409)
 })
 r.delete('/deposits/:id', async (req, res) => {
   const n = idParam(req, res); if (n === null) return

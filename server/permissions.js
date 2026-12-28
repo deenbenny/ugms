@@ -26,7 +26,7 @@ const ADMIN_ONLY = /^\/(master|programs|sub-programs)(\/|$)/
 const DONATION_APPROVERS = (process.env.UGMS_DONATION_APPROVERS || 'ugmsfoundergs@gmail.com')
   .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
 export const canApprove = (email) => DONATION_APPROVERS.includes(String(email || '').trim().toLowerCase())
-const DONATION_DECISION = (req) => (req.method === 'PATCH' && /^\/donations\/\d+\/(approve|reject|disable)$/.test(req.path)) || (req.method === 'DELETE' && /^\/donations\/\d+$/.test(req.path))
+const DONATION_DECISION = (req) => (req.method === 'PATCH' && /^\/(donations|deposits)\/\d+\/(approve|reject|disable)$/.test(req.path)) || (req.method === 'DELETE' && /^\/donations\/\d+$/.test(req.path))
 
 // Master Data can be viewed and changed by these users only (reads included). Override with UGMS_MASTER_EMAILS (comma separated).
 const MASTER_USERS = (process.env.UGMS_MASTER_EMAILS || 'ugmsfoundergs@gmail.com')
@@ -60,7 +60,7 @@ export const guard = async (req, res, next) => {
   if (/^\/master(\/|$)/.test(req.path) && !canMaster(req.user?.email)) return deny(res, 'Master Data is available to the founder account only.')
   if (FOUNDER_EDIT(req) && !canDelete(req.user?.email)) return deny(res, 'Only the founder account can edit or delete this.')
   if (DONOR_DELETE(req) && !canDelete(req.user?.email)) return deny(res, 'Only the founder account can delete families and members.')
-  if (DONATION_DECISION(req) && !DONATION_APPROVERS.includes(String(req.user?.email || '').trim().toLowerCase())) return deny(res, 'Only the founder account can approve, reject, disable or delete donation receipts.')
+  if (DONATION_DECISION(req) && !DONATION_APPROVERS.includes(String(req.user?.email || '').trim().toLowerCase())) return deny(res, 'Only the founder account can approve, reject, disable or delete donation receipts and deposits.')
   if (DONOR_DELETE(req) || FOUNDER_EDIT(req)) return next() // founder only (checked above)
   if (role === 'admin' || req.method === 'GET' || req.method === 'HEAD') return next()
 

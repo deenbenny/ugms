@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Eye, Check } from 'lucide-react'
+import { Eye, Check, X, Ban } from 'lucide-react'
 import { call, openFile } from '../../api'
-import { useList, useCanDelete } from '../../hooks'
+import { useList, useCanDelete, useCanApprove } from '../../hooks'
 import { ListPage, RoundBtn, Modal, fmtDash, inr } from '../../components/ui'
 import { FilterModal, StatusPill } from './Donation'
 
@@ -36,6 +36,7 @@ function Details({ id, onClose }) {
 
 export default function Deposit() {
   const founder = useCanDelete()
+  const approver = useCanApprove()
   const nav = useNavigate()
   const [filter, setFilter] = useState({ from: '', to: '', status: '', user: '' })
   const [showFilter, setShowFilter] = useState(false)
@@ -47,9 +48,9 @@ export default function Deposit() {
     if (!window.confirm(`Delete deposit ${row.deposit_number}? Its donations become available for deposit again.`)) return
     setError(''); try { await call(`/api/deposits/${row.id}`, 'DELETE'); list.reload() } catch (e) { setError(e.message) }
   }
-  const approve = async (row) => {
-    if (!window.confirm(`Approve deposit ${row.deposit_number}?`)) return
-    setError(''); try { await call(`/api/deposits/${row.id}/approve`, 'PATCH'); list.reload() } catch (e) { setError(e.message) }
+  const decide = async (row, action, ask) => {
+    if (!window.confirm(ask)) return
+    setError(''); try { await call(`/api/deposits/${row.id}/${action}`, 'PATCH'); list.reload() } catch (e) { setError(e.message) }
   }
   return (
     <>
@@ -72,11 +73,13 @@ export default function Deposit() {
         actions={(row) => (
           <>
             <RoundBtn tone="indigo" label="View" onClick={() => setViewing(row.id)}><Eye size={14} /></RoundBtn>
-            <RoundBtn tone="green" label="Approve" onClick={() => row.status === 'Pending' && approve(row)}><Check size={14} className={row.status === 'Pending' ? '' : 'opacity-40'} /></RoundBtn>
+            {approver && <RoundBtn tone="green" label="Approve" onClick={() => ['Pending', 'Disabled'].includes(row.status) && decide(row, 'approve', `Approve deposit ${row.deposit_number}?`)}><Check size={14} className={['Pending', 'Disabled'].includes(row.status) ? '' : 'opacity-40'} /></RoundBtn>}
+            {approver && <RoundBtn tone="red" label="Reject" onClick={() => row.status === 'Pending' && decide(row, 'reject', `Reject deposit ${row.deposit_number}? Its donations become available for deposit again.`)}><X size={14} className={row.status === 'Pending' ? '' : 'opacity-40'} /></RoundBtn>}
+            {approver && <RoundBtn tone="slate" label="Disable" onClick={() => row.status === 'Approved' && decide(row, 'disable', `Disable deposit ${row.deposit_number}? It will no longer count as deposited and its donations become available again.`)}><Ban size={14} className={row.status === 'Approved' ? '' : 'opacity-40'} /></RoundBtn>}
             {founder && row.status === 'Pending' && <button className="text-xs text-red-600 font-medium px-2" onClick={() => del(row)}>Delete</button>}
           </>
         )} />
-      {showFilter && <FilterModal title="Filter Deposit" statusLabel="Deposit Status:" value={filter} onClose={() => setShowFilter(false)} onApply={(v) => { setFilter(v); list.setPage(1); setShowFilter(false) }} />}
+      {showFilter && <FilterModal title="Filter Deposit" statusLabel="Deposit Status:" statuses={['Pending', 'Approved', 'Rejected', 'Disabled']} value={filter} onClose={() => setShowFilter(false)} onApply={(v) => { setFilter(v); list.setPage(1); setShowFilter(false) }} />}
       {viewing && <Details id={viewing} onClose={() => setViewing(null)} />}
     </>
   )
