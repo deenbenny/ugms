@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Pencil } from 'lucide-react'
+import { Pencil, KeyRound, ChevronRight } from 'lucide-react'
 import { call } from '../api'
 import { useLookups } from '../hooks'
 import { Card } from '../components/Card'
@@ -37,10 +37,37 @@ function ProfileForm({ u, onClose, onSaved }) {
   )
 }
 
+function PasswordForm({ onClose, onSaved }) {
+  const [f, setF] = useState({ current: '', next: '', again: '' })
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }))
+  const submit = async (e) => {
+    e.preventDefault(); setError('')
+    if (f.next !== f.again) return setError('The new passwords do not match.')
+    setSaving(true)
+    try { await call('/api/auth/password', 'POST', { current: f.current, next: f.next }); onSaved() } catch (err) { setError(err.message); setSaving(false) }
+  }
+  return (
+    <Modal title="Change Password" onClose={onClose}>
+      <form onSubmit={submit} noValidate>
+        <div className="p-4">
+          <Field label="Current Password:" required><input type="password" autoComplete="current-password" className={inputCls} value={f.current} onChange={set('current')} autoFocus /></Field>
+          <Field label="New Password:" required><input type="password" autoComplete="new-password" className={inputCls} placeholder="At least 8 characters" value={f.next} onChange={set('next')} /></Field>
+          <Field label="Confirm New Password:" required><input type="password" autoComplete="new-password" className={inputCls} value={f.again} onChange={set('again')} /></Field>
+        </div>
+        <FormFooter error={error} saving={saving} onClose={onClose} saveLabel="Change Password" />
+      </form>
+    </Modal>
+  )
+}
+
 export default function Profile() {
   const [u, setU] = useState(null)
   const [err, setErr] = useState('')
   const [editing, setEditing] = useState(false)
+  const [changing, setChanging] = useState(false)
+  const [done, setDone] = useState(false)
   const load = () => call('/api/auth/me').then((d) => setU(d.user)).catch((e) => setErr(e.message))
   useEffect(() => { load() }, [])
   if (err) return <Card title="Profile"><p className="text-red-600">{err}</p></Card>
@@ -65,7 +92,12 @@ export default function Profile() {
             <div key={k} className="min-w-0"><dt className="text-slate-500">{k}</dt><dd className="font-medium mt-1 break-words">{v || <span className="text-slate-400 font-normal">-Not added-</span>}</dd></div>
           ))}
         </dl>
+        <div className="max-w-xl mx-auto mt-6 pt-4 border-t border-slate-200 dark:border-slate-700">
+          <button onClick={() => { setDone(false); setChanging(true) }} className="w-full flex items-center justify-between text-sm font-medium py-2"><span className="flex items-center gap-2"><KeyRound size={16} />Change Password</span><ChevronRight size={18} className="text-slate-400" /></button>
+          {done && <p role="status" className="text-sm text-green-600 mt-2">Your password has been changed.</p>}
+        </div>
       </Card>
+      {changing && <PasswordForm onClose={() => setChanging(false)} onSaved={() => { setChanging(false); setDone(true) }} />}
       {editing && <ProfileForm u={u} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); load() }} />}
     </>
   )

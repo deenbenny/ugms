@@ -74,6 +74,21 @@ app.put('/api/auth/me', requireAuth, async (req, res) => {
   res.json({ ok: true })
 })
 
+// A login changes its own password: the current password is required, and wrong guesses are limited like logins.
+app.post('/api/auth/password', requireAuth, async (req, res) => {
+  const { current, next } = req.body || {}
+  if (typeof current !== 'string' || typeof next !== 'string' || !current || !next) return bad(res, 'Enter your current and new password.')
+  if (next.length < 8 || next.length > 100) return bad(res, 'The new password must be 8 to 100 characters.')
+  const k = `pw:${req.user.sub}`
+  if (blocked(k)) return res.status(429).json({ error: 'Too many attempts. Try again later.' })
+  const u = await db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user.sub)
+  if (!u || !await bcrypt.compare(current, u.password_hash)) { fails.get(k).push(Date.now()); return bad(res, 'The current password is not correct.') }
+  if (current === next) return bad(res, 'Choose a new password different from the current one.')
+  await db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(next, 12), req.user.sub)
+  fails.delete(k)
+  res.json({ ok: true })
+})
+
 app.use('/api', requireAuth, guard, donors, programs, receipts, tasks, imports, master, boxes, reports, dashboard)
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }))
 // Serve the built app (npm run build) so the whole thing runs on one port, e.g. behind a tunnel.
