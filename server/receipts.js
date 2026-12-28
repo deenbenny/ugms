@@ -25,10 +25,13 @@ r.get('/uploads/:file', async (req, res) => {
 
 /* ---------- Donations ---------- */
 const DON_FROM = `FROM donations d LEFT JOIN members m ON m.id=d.member_id LEFT JOIN families f ON f.id=m.family_id LEFT JOIN organizations o ON o.id=d.organization_id`
-const DON_COLS = `d.*, CONCAT_WS(' ', NULLIF(m.title, ''), COALESCE(m.name, o.name)) AS donor_name, COALESCE((SELECT NULLIF(u.name, '') FROM users u WHERE u.email = d.created_by), d.created_by) AS user_name, COALESCE(f.region, o.region) AS region, CASE WHEN d.member_id IS NOT NULL THEN 'Member' ELSE 'Organization' END AS source,
+// The user shown on donations and deposits: the user's name, with the title when the name is the linked incharge's name (the incharge carries the Mr./Mrs.); the email when no name is saved.
+const USER_D = `COALESCE((SELECT CASE WHEN u.incharge <> '' AND NULLIF(u.name, '') IS NOT NULL AND right(u.incharge, length(u.name) + 1) = ' ' || u.name THEN u.incharge ELSE NULLIF(u.name, '') END FROM users u WHERE u.email = d.created_by), d.created_by)`
+const USER_P = `COALESCE((SELECT CASE WHEN u.incharge <> '' AND NULLIF(u.name, '') IS NOT NULL AND right(u.incharge, length(u.name) + 1) = ' ' || u.name THEN u.incharge ELSE NULLIF(u.name, '') END FROM users u WHERE u.email = dp.created_by), dp.created_by)`
+const DON_COLS = `d.*, CONCAT_WS(' ', NULLIF(m.title, ''), COALESCE(m.name, o.name)) AS donor_name, ${USER_D} AS user_name, COALESCE(f.region, o.region) AS region, CASE WHEN d.member_id IS NOT NULL THEN 'Member' ELSE 'Organization' END AS source,
   (SELECT STRING_AGG(sp.name, ', ') FROM donation_lines l JOIN sub_programs sp ON sp.id=l.sub_program_id WHERE l.donation_id=d.id) AS sub_programs`
 const DON_FILTERS = { receipt_number: 'd.receipt_number', donation_date: 'd.donation_date', donor_name: "CONCAT_WS(' ', NULLIF(m.title, ''), COALESCE(m.name, o.name))", sub_programs: '(SELECT STRING_AGG(sp.name, \', \') FROM donation_lines l JOIN sub_programs sp ON sp.id=l.sub_program_id WHERE l.donation_id=d.id)',
-  collection_box: "CASE WHEN d.collection_box=1 THEN 'Yes' ELSE 'No' END", payment_type: 'd.payment_type', cheque_date: 'd.cheque_date', created_by: "COALESCE((SELECT NULLIF(u.name, '') FROM users u WHERE u.email = d.created_by), d.created_by)", amount: '(d.amount_paise / 100.0)', status: 'd.status',
+  collection_box: "CASE WHEN d.collection_box=1 THEN 'Yes' ELSE 'No' END", payment_type: 'd.payment_type', cheque_date: 'd.cheque_date', created_by: USER_D, amount: '(d.amount_paise / 100.0)', status: 'd.status',
   region: 'COALESCE(f.region, o.region)', notes: 'd.notes', incharge: 'd.incharge', reference_no: 'd.reference_no' }
 const donOut = (x) => ({ ...x, amount: asRupees(x.amount_paise), collection_box: !!x.collection_box })
 
@@ -118,7 +121,7 @@ r.get('/donations', async (req, res) => {
   scoped(req, 'd.incharge', conds, args)
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const total = (await db.prepare(`SELECT COUNT(*) c ${DON_FROM} ${where}`).get(...args)).c
-  const sortBy = orderBy(req.query, { receipt_number: 'd.receipt_number', donation_date: 'd.donation_date', donor_name: "lower(CONCAT_WS(' ', NULLIF(m.title, ''), COALESCE(m.name, o.name)))", sub_programs: 'sub_programs', collection_box: 'd.collection_box', payment_type: 'lower(d.payment_type)', cheque_date: 'd.cheque_date', created_by: "lower(COALESCE((SELECT NULLIF(u.name, '') FROM users u WHERE u.email = d.created_by), d.created_by))", amount: 'd.amount_paise', status: 'd.status', region: 'lower(COALESCE(f.region, o.region))', notes: 'lower(d.notes)' }, 'd.id ASC', 'd.id ASC')
+  const sortBy = orderBy(req.query, { receipt_number: 'd.receipt_number', donation_date: 'd.donation_date', donor_name: "lower(CONCAT_WS(' ', NULLIF(m.title, ''), COALESCE(m.name, o.name)))", sub_programs: 'sub_programs', collection_box: 'd.collection_box', payment_type: 'lower(d.payment_type)', cheque_date: 'd.cheque_date', created_by: `lower(${USER_D})`, amount: 'd.amount_paise', status: 'd.status', region: 'lower(COALESCE(f.region, o.region))', notes: 'lower(d.notes)' }, 'd.id ASC', 'd.id ASC')
   res.json({ total, rows: (await db.prepare(`SELECT ${DON_COLS} ${DON_FROM} ${where} ORDER BY ${sortBy} LIMIT ? OFFSET ?`).all(...args, size, offset)).map(donOut) })
 })
 r.get('/donations/:id', async (req, res) => {
@@ -184,7 +187,7 @@ r.delete('/donations/:id', async (req, res) => {
 })
 
 /* ---------- Deposits ---------- */
-const DEP_COLS = `dp.*, COALESCE((SELECT NULLIF(u.name, '') FROM users u WHERE u.email = dp.created_by), dp.created_by) AS user_name`
+const DEP_COLS = `dp.*, ${USER_P} AS user_name`
 const depOut = (x) => ({ ...x, amount: asRupees(x.amount_paise), user: x.user_name || x.created_by })
 // A scoped login sees only the deposits made up entirely of its own incharge's receipts (admins see all; '' = no incharge linked, sees none).
 const depScope = (req, conds, args) => {
@@ -199,7 +202,7 @@ r.get('/deposits', async (req, res) => {
   const amt = Number(req.query.q)
   if (req.query.field === 'amount' && str(req.query.q)) { conds.push('dp.amount_paise = ?'); args.push(Math.round(amt * 100) || -1) }
   else { const w = like({ number: 'dp.deposit_number', bank: 'dp.bank' }, req.query); if (w) { conds.push(w.sql); args.push(w.arg) } }
-  colFilters({ deposit_number: 'dp.deposit_number', deposit_date: 'dp.deposit_date', reference: 'dp.reference', account_name: 'dp.account_name', bank: 'dp.bank', payment_type: 'dp.payment_type', user: "COALESCE((SELECT NULLIF(u.name, '') FROM users u WHERE u.email = dp.created_by), dp.created_by)", amount: '(dp.amount_paise / 100.0)', status: 'dp.status', description: 'dp.description' }, req.query, conds, args)
+  colFilters({ deposit_number: 'dp.deposit_number', deposit_date: 'dp.deposit_date', reference: 'dp.reference', account_name: 'dp.account_name', bank: 'dp.bank', payment_type: 'dp.payment_type', user: USER_P, amount: '(dp.amount_paise / 100.0)', status: 'dp.status', description: 'dp.description' }, req.query, conds, args)
   if (isDate(req.query.from)) { conds.push('dp.deposit_date >= ?'); args.push(req.query.from) }
   if (isDate(req.query.to)) { conds.push('dp.deposit_date <= ?'); args.push(req.query.to) }
   if (['Pending', 'Approved'].includes(req.query.status)) { conds.push('dp.status = ?'); args.push(req.query.status) }
