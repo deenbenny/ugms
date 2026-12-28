@@ -62,7 +62,7 @@ r.get('/dashboard', async (req, res) => {
       available: await c("SELECT COUNT(*) c FROM collection_boxes WHERE incharge=? AND status='Available'", ic) }
   }))
   res.json({ fy, fiscal_years: [...new Set([...FISCAL_YEARS, currentFy(), ...(await db.prepare("SELECT DISTINCT substr(donation_date,1,7) ym FROM donations").all()).map((x) => { const [y, m] = x.ym.split('-').map(Number); const s = m >= 4 ? y : y - 1; return `${s}-${String((s + 1) % 100).padStart(2, '0')}` })])].sort().reverse(),
-    by_incharge: await group('d.incharge'), by_region: await group('COALESCE(f.region, o.region)'), by_program: byProgram, by_payment: rupees(pay, ['collected', 'deposited', 'balance']), donors,
+    by_incharge: await group("CASE WHEN d.lay_leader <> '' THEN d.incharge || '_LL_' || d.lay_leader ELSE d.incharge END"), by_region: await group('COALESCE(f.region, o.region)'), by_program: byProgram, by_payment: rupees(pay, ['collected', 'deposited', 'balance']), donors,
     birthdays: await upcoming('dob'), anniversaries: await upcoming('wedding_date'), boxes_today: boxesToday, box_mgmt: mgmt, box_enabled: BOX_ENABLED })
 })
 
