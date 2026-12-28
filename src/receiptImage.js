@@ -28,6 +28,7 @@ export const VERSE_A = '“... Every one who believes in Him may not perish'
 export const VERSE_B = 'but may have eternal life.”  – John 3:16'
 export const REG_NO = 'Karnataka Society Registration No. DRB4/SOR/89/2026-27'
 export const UGMS_EMAIL = 'ugmsfoundergs@gmail.com'
+export const UGMS_WEBSITE = 'https://www.ugms.org.in/'
 export const UGMS_PHONES = '96 2059 1818 / 96 6363 1818'
 const money = (n) => Number(n).toLocaleString('en-IN', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -88,7 +89,7 @@ export async function receiptBlob(d) {
   const fieldsEnd = FY + 5 * STEP + (note ? STEP + (noteLines.length - 1) * 30 : 0)
   const tTop = fieldsEnd - 16, tBot = tTop + 46 + R
   const totalY = tBot + 116, oy = totalY + 62 + 30 * words.length
-  const H = oy + 150, cardB = H - 70 // the card runs down behind the footer wave
+  const H = oy + 164, cardB = H - 70 // the card runs down behind the footer wave
 
   const c = document.createElement('canvas'); c.width = W * S; c.height = H * S
   const x = c.getContext('2d'); x.scale(S, S)
@@ -226,9 +227,10 @@ export async function receiptBlob(d) {
   x.strokeStyle = GOLD; x.lineWidth = 1.5; x.beginPath(); x.moveTo(W / 2 - 130, oy); x.lineTo(W / 2 - 18, oy); x.moveTo(W / 2 + 18, oy); x.lineTo(W / 2 + 130, oy); x.stroke()
   x.fillStyle = GOLD; x.beginPath(); x.moveTo(W / 2, oy - 8); x.lineTo(W / 2 + 8, oy); x.lineTo(W / 2, oy + 8); x.lineTo(W / 2 - 8, oy); x.fill()
   // thank-you line on the footer wave
-  x.fillStyle = '#fff'; x.font = `italic bold 33px ${SERIF}`; x.fillText('Thank You For Your Support!', W / 2, H - 38)
-  x.strokeStyle = GOLD; x.lineWidth = 1.5; x.beginPath(); x.moveTo(W / 2 - 150, H - 15); x.lineTo(W / 2 - 12, H - 15); x.moveTo(W / 2 + 12, H - 15); x.lineTo(W / 2 + 150, H - 15); x.stroke()
-  x.fillStyle = GOLD; x.beginPath(); x.moveTo(W / 2, H - 21); x.lineTo(W / 2 + 6, H - 15); x.lineTo(W / 2, H - 9); x.lineTo(W / 2 - 6, H - 15); x.fill()
+  x.fillStyle = '#fff'; x.font = `italic bold 33px ${SERIF}`; x.fillText('Thank You For Your Support!', W / 2, H - 52)
+  x.fillStyle = '#e8c36a'; x.font = `16px ${SERIF}`; x.fillText(UGMS_WEBSITE, W / 2, H - 29)
+  x.strokeStyle = GOLD; x.lineWidth = 1.5; x.beginPath(); x.moveTo(W / 2 - 150, H - 11); x.lineTo(W / 2 - 12, H - 11); x.moveTo(W / 2 + 12, H - 11); x.lineTo(W / 2 + 150, H - 11); x.stroke()
+  x.fillStyle = GOLD; x.beginPath(); x.moveTo(W / 2, H - 16); x.lineTo(W / 2 + 5, H - 11); x.lineTo(W / 2, H - 6); x.lineTo(W / 2 - 5, H - 11); x.fill()
   x.textAlign = 'left'
 
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Could not create the receipt image.'))), 'image/jpeg', 0.92))

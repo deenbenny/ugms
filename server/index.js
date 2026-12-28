@@ -8,6 +8,8 @@ import jwt from 'jsonwebtoken'
 import { db } from './db.js'
 import { JWT_SECRET, PORT, HOST } from './config.js'
 import { requireAuth, BOOT_ID } from './auth.js'
+import { isDate, today, str, bad } from './util.js'
+import { regions } from './lookups.js'
 import { guard, roleOf, canMaster, canDelete, canApprove, BOX_ENABLED } from './permissions.js'
 import donors from './donors.js'
 import programs from './programs.js'
@@ -52,9 +54,24 @@ app.post('/api/auth/login', async (req, res) => {
 })
 
 app.get('/api/auth/me', requireAuth, async (req, res) => {
-  const u = await db.prepare('SELECT email, name, sex, incharge, created_at FROM users WHERE id = ?').get(req.user.sub)
+  const u = await db.prepare('SELECT email, name, sex, incharge, created_at, mobile, joining_date, region, dob, address, wedding_date FROM users WHERE id = ?').get(req.user.sub)
   if (!u) return res.status(401).json({ error: 'Unauthorized' })
   res.json({ user: { ...u, role: roleOf(u.email), master: canMaster(u.email), canDelete: canDelete(u.email), canApprove: canApprove(u.email), box: BOX_ENABLED } })
+})
+
+// A login edits its own profile details (name, email and role are not editable here).
+app.put('/api/auth/me', requireAuth, async (req, res) => {
+  const b = req.body || {}
+  const mobile = str(b.mobile).replace(/^\+?91[\s-]?/, '').replace(/[\s-]/g, ''), region = str(b.region), address = str(b.address)
+  const joining_date = str(b.joining_date), dob = str(b.dob), wedding_date = str(b.wedding_date)
+  if (mobile && !/^\d{10}$/.test(mobile)) return bad(res, 'Enter a valid 10-digit mobile number.')
+  if (region && !regions().includes(region)) return bad(res, 'Select a valid region.')
+  if (address.length > 300) return bad(res, 'Address can be at most 300 characters.')
+  for (const [v, label, future] of [[joining_date, 'date of joining', true], [dob, 'date of birth', false], [wedding_date, 'wedding date', false]]) {
+    if (v && (!isDate(v) || (!future && v > today()))) return bad(res, `Enter a valid ${label}.`)
+  }
+  await db.prepare('UPDATE users SET mobile=?, joining_date=?, region=?, dob=?, address=?, wedding_date=? WHERE id=?').run(mobile, joining_date, region, dob, address, wedding_date, req.user.sub)
+  res.json({ ok: true })
 })
 
 app.use('/api', requireAuth, guard, donors, programs, receipts, tasks, imports, master, boxes, reports, dashboard)
