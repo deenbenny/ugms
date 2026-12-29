@@ -86,7 +86,7 @@ export async function receiptBlob(d) {
   const noteLines = note ? wrap(probe, note, VW).slice(0, 6) : [] // Notes row, only when there is a note
   // vertical layout, top to bottom
   const FY = 352, STEP = 58
-  const fieldsEnd = FY + 5 * STEP + (note ? STEP + (noteLines.length - 1) * 30 : 0)
+  const fieldsEnd = FY + (d.lay_leader && d.incharge ? 6 : 5) * STEP + (note ? STEP + (noteLines.length - 1) * 30 : 0)
   const tTop = fieldsEnd - 16, tBot = tTop + 46 + R
   const totalY = tBot + 116, oy = totalY + 62 + 30 * words.length
   const H = oy + 164, cardB = H - 70 // the card runs down behind the footer wave
@@ -165,7 +165,7 @@ export async function receiptBlob(d) {
   x.fillStyle = '#fff'; x.font = `bold 33px ${SERIF}`; x.textAlign = 'center'; x.fillText('Receipt', W / 2, by + 34); x.textAlign = 'left'
 
   // details: icon, label, colon, value
-  const fields = [['calendar', 'Date', fmtDate(d.donation_date)], ['doc', 'Receipt No', d.receipt_number], ['person', 'Received From', d.received_from || d.donor_name], ['people', 'Received By', d.received_by || d.created_by], ['rupee', 'Payment Type', d.payment_type]]
+  const fields = [['calendar', 'Date', fmtDate(d.donation_date)], ['doc', 'Receipt No', d.receipt_number], ['person', 'Received From', d.received_from || d.donor_name], ['people', 'Received By', d.received_by || d.created_by], ...(d.lay_leader && d.incharge ? [['person', 'Incharge', d.incharge]] : []), ['rupee', 'Payment Type', d.payment_type]]
   let y = FY
   fields.forEach(([ic, k, v], i) => {
     drawIcon(x, ic, PAD + 30, y - 7, ICON)
