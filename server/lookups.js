@@ -69,6 +69,10 @@ const LAY_LEADERS = [['Mr. T. Vijaya Sankar', 'Veerapatheeran'], ['Mr. T. Vijaya
 for (const [i, n] of LAY_LEADERS) {
   if (!(await db.get('SELECT 1 FROM lay_leaders WHERE incharge=? AND name=?', i, n))) await db.prepare('INSERT INTO lay_leaders (incharge, name) VALUES (?,?)').run(i, n)
 }
+// Titles shown with the lay leader's name on the receipt. Only fills in a title that is still empty.
+for (const [n, t] of [['Veerapatheeran', 'Mr.'], ['Sheela Mohanraj', 'Mrs.'], ['Vijila Nesa Malar', 'Mrs.'], ['Jenifer Vijay', 'Mrs.'], ['Girija Retnaraj', 'Mrs.'], ['Rathnakumar', 'Mr.'], ['Ramesh Roy', 'Mr.']])
+  await db.prepare("UPDATE lay_leaders SET title=? WHERE name=? AND title=''").run(t, n)
+export const layLeaderTitled = async (incharge, name) => { const r = await db.get('SELECT title FROM lay_leaders WHERE incharge=? AND name=?', incharge, name); return [r?.title, name].filter(Boolean).join(' ') }
 export const layLeaders = async (incharge) => (await db.all('SELECT name FROM lay_leaders WHERE active=1 AND incharge=? ORDER BY id', incharge)).map((r) => r.name)
 // Choices for the donation form: "Incharge" and "Incharge_LL_LayLeader". scope: null = all incharges, '' = none, else that incharge only.
 export async function donationIncharges(scope) {
