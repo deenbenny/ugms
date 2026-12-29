@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Pencil, KeyRound, ChevronRight } from 'lucide-react'
 import { call } from '../api'
+import { setToken } from '../auth'
 import { useLookups } from '../hooks'
 import { Card } from '../components/Card'
 import { Spinner, fmtDate, Modal, Field, inputCls, Select, FormFooter } from '../components/ui'
@@ -10,21 +11,22 @@ const initials = (u) => String(u.name || u.email || '?').split(/[\s@._-]+/).filt
 
 function ProfileForm({ u, onClose, onSaved }) {
   const { regions = [] } = useLookups()
-  const [f, setF] = useState({ mobile: u.mobile || '', joining_date: u.joining_date || '', region: u.region || '', dob: u.dob || '', address: u.address || '', wedding_date: u.wedding_date || '' })
+  const [f, setF] = useState({ name: u.name || '', mobile: u.mobile || '', joining_date: u.joining_date || '', region: u.region || '', dob: u.dob || '', address: u.address || '', wedding_date: u.wedding_date || '' })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const set = (k) => (v) => setF((s) => ({ ...s, [k]: v }))
   const today = new Date().toISOString().slice(0, 10)
   const submit = async (e) => {
     e.preventDefault(); setError(''); setSaving(true)
-    try { await call('/api/auth/me', 'PUT', f); onSaved() } catch (err) { setError(err.message); setSaving(false) }
+    try { const r = await call('/api/auth/me', 'PUT', f); if (r.token) setToken(r.token); onSaved() } catch (err) { setError(err.message); setSaving(false) }
   }
   const date = (k, max) => <input type="date" max={max} className={inputCls} value={f[k]} onChange={(e) => set(k)(e.target.value)} />
   return (
     <Modal title="Edit Profile" onClose={onClose} wide>
       <form onSubmit={submit} noValidate>
         <div className="p-4 grid md:grid-cols-2 gap-x-6">
-          <Field label="Mobile No."><input className={inputCls} inputMode="numeric" maxLength={10} placeholder="10-digit mobile number" value={f.mobile} onChange={(e) => set('mobile')(e.target.value.replace(/\D/g, ''))} autoFocus /></Field>
+          <div className="md:col-span-2"><Field label="Name:" required><input className={inputCls} placeholder="Enter your name" value={f.name} onChange={(e) => set('name')(e.target.value)} autoFocus /></Field></div>
+          <Field label="Mobile No."><input className={inputCls} inputMode="numeric" maxLength={10} placeholder="10-digit mobile number" value={f.mobile} onChange={(e) => set('mobile')(e.target.value.replace(/\D/g, ''))} /></Field>
           <Field label="Date of Joining">{date('joining_date')}</Field>
           <Field label="Region"><Select value={f.region} onChange={set('region')} options={regions} placeholder="Select Region" /></Field>
           <Field label="Date of Birth">{date('dob', today)}</Field>

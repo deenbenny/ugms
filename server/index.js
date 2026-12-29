@@ -59,9 +59,11 @@ app.get('/api/auth/me', requireAuth, async (req, res) => {
   res.json({ user: { ...u, role: roleOf(u.email), master: canMaster(u.email), canDelete: canDelete(u.email), canApprove: canApprove(u.email), box: BOX_ENABLED } })
 })
 
-// A login edits its own profile details (name, email and role are not editable here).
+// A login edits its own profile details (email and role are not editable here). The name is used everywhere: receipts, deposits and lists read it from here.
 app.put('/api/auth/me', requireAuth, async (req, res) => {
   const b = req.body || {}
+  const name = str(b.name).replace(/\s+/g, ' ')
+  if (name.length < 2 || name.length > 80) return bad(res, 'Enter your name (2 to 80 characters).')
   const mobile = str(b.mobile).replace(/^\+?91[\s-]?/, '').replace(/[\s-]/g, ''), region = str(b.region), address = str(b.address)
   const joining_date = str(b.joining_date), dob = str(b.dob), wedding_date = str(b.wedding_date)
   if (mobile && !/^\d{10}$/.test(mobile)) return bad(res, 'Enter a valid 10-digit mobile number.')
@@ -70,8 +72,10 @@ app.put('/api/auth/me', requireAuth, async (req, res) => {
   for (const [v, label, future] of [[joining_date, 'date of joining', true], [dob, 'date of birth', false], [wedding_date, 'wedding date', false]]) {
     if (v && (!isDate(v) || (!future && v > today()))) return bad(res, `Enter a valid ${label}.`)
   }
-  await db.prepare('UPDATE users SET mobile=?, joining_date=?, region=?, dob=?, address=?, wedding_date=? WHERE id=?').run(mobile, joining_date, region, dob, address, wedding_date, req.user.sub)
-  res.json({ ok: true })
+  await db.prepare('UPDATE users SET name=?, mobile=?, joining_date=?, region=?, dob=?, address=?, wedding_date=? WHERE id=?').run(name, mobile, joining_date, region, dob, address, wedding_date, req.user.sub)
+  // a fresh token carries the new name (shown in the top bar), with the same expiry as the current one
+  const token = jwt.sign({ sub: req.user.sub, email: req.user.email, name, boot: BOOT_ID }, JWT_SECRET, { expiresIn: Math.max(60, (req.user.exp || 0) - Math.floor(Date.now() / 1000)) })
+  res.json({ ok: true, token })
 })
 
 // A login changes its own password: the current password is required, and wrong guesses are limited like logins.

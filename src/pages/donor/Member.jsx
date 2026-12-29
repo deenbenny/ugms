@@ -23,6 +23,7 @@ function MagazinePicker({ value, options, onChange }) {
 
 function MemberForm({ row, onClose, onSaved }) {
   const { scope, incharges, donationIncharges = [], genders = [], magazines = [], titles = [], relationships = [], nationalities = [], denominations = [], educations = [], contactTypes = [] } = useLookups()
+  const founder = useCanDelete()
   const [families, setFamilies] = useState([])
   useEffect(() => { call('/api/families/options').then(setFamilies).catch(() => {}) }, [])
   const [f, setF] = useState({
@@ -74,7 +75,7 @@ function MemberForm({ row, onClose, onSaved }) {
           <Field label="PAN Number:">{txt('pan', 'ENTER PAN NUMBER', { maxLength: 10, onChange: (e) => set('pan')(e.target.value.toUpperCase()) })}</Field>
           <Field label="Aadhar Number:">{txt('aadhar', 'Enter Aadhar Number', { inputMode: 'numeric', maxLength: 12, onChange: (e) => set('aadhar')(e.target.value.replace(/\D/g, '')) })}</Field>
           <Field label="Mission Interest:">{txt('mission_interest', 'Enter Mission Interest')}</Field>
-          <Field label="Incharge:" required>{scope != null ? <input className={inputCls} value={scope} disabled readOnly /> : <Select value={f.incharge} onChange={set('incharge')} options={donationIncharges} placeholder="Select Incharge" />}</Field>
+          <Field label="Incharge:" required>{scope != null || (row && !founder) ? <input className={inputCls} value={scope ?? (row.lay_leader ? `${row.incharge}_LL_${row.lay_leader}` : row.incharge)} disabled readOnly /> : <Select value={f.incharge} onChange={set('incharge')} options={donationIncharges} placeholder="Select Incharge" />}</Field>
           <Field label="Notes:" className="md:col-span-2"><textarea className={inputCls} rows={3} placeholder="Enter Notes" value={f.notes} onChange={(e) => set('notes')(e.target.value)} /></Field>
           <div className="mb-4"><CommunicateField value={f.communicate} onChange={set('communicate')} /></div>
           <div className="mb-4">

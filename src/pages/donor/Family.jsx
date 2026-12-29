@@ -7,6 +7,7 @@ import { ListPage, RoundBtn, Modal, Field, inputCls, Select, PhoneField, Communi
 
 function FamilyForm({ row, onClose, onSaved }) {
   const { scope, regions, incharges, donationIncharges = [], titles = [], countries = [], states = [], nationalities = [], donorSources = [] } = useLookups()
+  const founder = useCanDelete()
   const [f, setF] = useState({ name: row?.name || '', region: row?.region || '', contact: row?.contact || '', no_mobile: !!row?.no_mobile, incharge: row?.lay_leader ? `${row.incharge}_LL_${row.lay_leader}` : (row?.incharge || ''), communicate: row ? !!row.communicate : true,
     title: row?.title || '', address1: row?.address1 || '', address2: row?.address2 || '', address3: row?.address3 || '', city: row?.city || '', country: row?.country || '', state: row?.state || '', pin_code: row?.pin_code || '',
     nationality: row?.nationality || '', donor_source: row?.donor_source || '', notes: row?.notes || '', scan_file: row?.scan_file || '' })
@@ -37,7 +38,7 @@ function FamilyForm({ row, onClose, onSaved }) {
           <Field label="Donor Source"><Select value={f.donor_source} onChange={set('donor_source')} options={donorSources} placeholder="Select Donor Source" /></Field>
           <Field label="Family Region:" required><Select value={f.region} onChange={set('region')} options={regions} placeholder="Select / Search Region" /></Field>
           <PhoneField noMobileContact="9620591818" contact={f.contact} noMobile={f.no_mobile} onContact={set('contact')} onNoMobile={set('no_mobile')} />
-          <Field label="Incharge:" required>{scope != null ? <input className={inputCls} value={scope} disabled readOnly /> : <Select value={f.incharge} onChange={set('incharge')} options={donationIncharges} placeholder="Select / Search Incharge" />}</Field>
+          <Field label="Incharge:" required>{scope != null || (row && !founder) ? <input className={inputCls} value={scope ?? (row.lay_leader ? `${row.incharge}_LL_${row.lay_leader}` : row.incharge)} disabled readOnly /> : <Select value={f.incharge} onChange={set('incharge')} options={donationIncharges} placeholder="Select / Search Incharge" />}</Field>
           <CommunicateField value={f.communicate} onChange={set('communicate')} />
           <div className="md:col-span-2"><Field label="Notes"><textarea rows={3} className={inputCls} placeholder="Enter notes" value={f.notes} onChange={(e) => set('notes')(e.target.value)} /></Field></div>
           <div className="md:col-span-2"><Field label="Scanned Copy of the form:"><FileField file={f.scan_file} onChange={set('scan_file')} /></Field></div>

@@ -6,6 +6,8 @@ export const isAuthed = () => !!getToken()
 export const getUser = () => {
   try { const t = JSON.parse(atob(getToken().split('.')[1])); return { email: t.email, name: t.name } } catch { return null }
 }
+// Replaces the stored token (e.g. after the name changed) and tells the top bar to redraw.
+export const setToken = (t) => { (localStorage.getItem(TOKEN) ? localStorage : sessionStorage).setItem(TOKEN, t); window.dispatchEvent(new Event('ugms:user')) }
 export const logout = () => { localStorage.removeItem(TOKEN); sessionStorage.removeItem(TOKEN) }
 
 // Signs the user out after 10 minutes without any activity. The last activity time is shared through localStorage,

@@ -15,6 +15,8 @@ export default function Topbar({ dark, setDark, onMenu, onCollapse, collapsed })
     document.addEventListener('mousedown', h); document.addEventListener('keydown', k)
     return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k) }
   }, [])
+  const [, redraw] = useState(0)
+  useEffect(() => { const h = () => redraw((n) => n + 1); window.addEventListener('ugms:user', h); return () => window.removeEventListener('ugms:user', h) }, [])
   const user = getUser()
   const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
   return (
