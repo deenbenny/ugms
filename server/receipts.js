@@ -32,7 +32,7 @@ const DON_COLS = `d.*, CONCAT_WS(' ', NULLIF(m.title, ''), COALESCE(m.name, o.na
   (SELECT STRING_AGG(sp.name, ', ') FROM donation_lines l JOIN sub_programs sp ON sp.id=l.sub_program_id WHERE l.donation_id=d.id) AS sub_programs`
 const DON_FILTERS = { receipt_number: 'd.receipt_number', donation_date: 'd.donation_date', donor_name: "CONCAT_WS(' ', NULLIF(m.title, ''), COALESCE(m.name, o.name))", sub_programs: '(SELECT STRING_AGG(sp.name, \', \') FROM donation_lines l JOIN sub_programs sp ON sp.id=l.sub_program_id WHERE l.donation_id=d.id)',
   collection_box: "CASE WHEN d.collection_box=1 THEN 'Yes' ELSE 'No' END", payment_type: 'd.payment_type', cheque_date: 'd.cheque_date', created_by: USER_D, amount: '(d.amount_paise / 100.0)', status: 'd.status',
-  region: 'COALESCE(f.region, o.region)', notes: 'd.notes', incharge: 'd.incharge', reference_no: 'd.reference_no' }
+  region: 'COALESCE(f.region, o.region)', notes: 'd.notes', incharge: 'd.incharge', lay_leader: 'd.lay_leader', reference_no: 'd.reference_no' }
 const donOut = (x) => ({ ...x, amount: asRupees(x.amount_paise), collection_box: !!x.collection_box })
 
 export async function parseDonation(b) {
