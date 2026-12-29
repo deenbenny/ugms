@@ -133,7 +133,7 @@ r.get('/donations/:id', async (req, res) => {
   const u = await db.prepare('SELECT name, incharge FROM users WHERE email=?').get(d.created_by)
   // the incharge's name carries a title (Mr./Mrs.); use it when the user's own name is that incharge without the title
   const titled = u?.incharge && u?.name && u.incharge !== u.name && u.incharge.endsWith(` ${u.name}`) ? u.incharge : ''
-  const received_by = titled || u?.name || String(d.created_by || '').split('@')[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
+  const received_by = d.lay_leader || titled || u?.name || String(d.created_by || '').split('@')[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
   res.json({ ...donOut(d), received_by, received_from: d.donor_name, donor_id: d.member_id ?? d.organization_id, lines, deposited: !!await db.prepare(`SELECT 1 WHERE ? IN (SELECT i.donation_id FROM deposit_items i JOIN deposits dp ON dp.id=i.deposit_id WHERE dp.status IN ('Pending','Approved'))`).get(n) })
 })
 r.post('/donations', async (req, res) => {
