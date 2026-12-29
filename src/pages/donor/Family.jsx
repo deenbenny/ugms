@@ -7,21 +7,16 @@ import { ListPage, RoundBtn, Modal, Field, inputCls, Select, PhoneField, Communi
 
 function FamilyForm({ row, onClose, onSaved }) {
   const { scope, regions, incharges, donationIncharges = [], titles = [], countries = [], states = [], nationalities = [], donorSources = [] } = useLookups()
-  const founder = useCanDelete()
   const [f, setF] = useState({ name: row?.name || '', region: row?.region || '', contact: row?.contact || '', no_mobile: !!row?.no_mobile, incharge: row?.lay_leader ? `${row.incharge}_LL_${row.lay_leader}` : (row?.incharge || ''), communicate: row ? !!row.communicate : true,
     title: row?.title || '', address1: row?.address1 || '', address2: row?.address2 || '', address3: row?.address3 || '', city: row?.city || '', country: row?.country || '', state: row?.state || '', pin_code: row?.pin_code || '',
     nationality: row?.nationality || '', donor_source: row?.donor_source || '', notes: row?.notes || '', scan_file: row?.scan_file || '' })
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const set = (k) => (v) => setF((s) => ({ ...s, [k]: v }))
-  useEffect(() => { if (scope) setF((x) => ({ ...x, incharge: scope })) }, [scope]) // a login linked to an incharge always saves under that incharge
-  const [ll, setLl] = useState(row?.lay_leader || '') // a login linked to an incharge picks one of its own lay leaders here
-  const base = scope || (row && !founder ? row.incharge : '') // the incharge whose lay leaders can be chosen (the founder picks incharge and lay leader together instead)
-  const myLeaders = base ? donationIncharges.filter((o) => o.startsWith(`${base}_LL_`)).map((o) => o.slice(`${base}_LL_`.length)) : []
+  useEffect(() => { if (scope) setF((x) => (x.incharge === scope || x.incharge.startsWith(`${scope}_LL_`) ? x : { ...x, incharge: scope })) }, [scope]) // a login linked to an incharge always saves under that incharge (or one of its lay leaders)
   const submit = async (e) => {
     e.preventDefault(); setError(''); setSaving(true)
-    const body = base ? { ...f, incharge: ll ? `${base}_LL_${ll}` : base } : f
-    try { await (row ? call(`/api/families/${row.id}`, 'PUT', body) : call('/api/families', 'POST', body)); onSaved() }
+    try { await (row ? call(`/api/families/${row.id}`, 'PUT', f) : call('/api/families', 'POST', f)); onSaved() }
     catch (err) { setError(err.message); setSaving(false) }
   }
   return (
@@ -42,8 +37,7 @@ function FamilyForm({ row, onClose, onSaved }) {
           <Field label="Donor Source"><Select value={f.donor_source} onChange={set('donor_source')} options={donorSources} placeholder="Select Donor Source" /></Field>
           <Field label="Family Region:" required><Select value={f.region} onChange={set('region')} options={regions} placeholder="Select / Search Region" /></Field>
           <PhoneField noMobileContact="9620591818" contact={f.contact} noMobile={f.no_mobile} onContact={set('contact')} onNoMobile={set('no_mobile')} />
-          <Field label="Incharge:" required>{scope != null || (row && !founder) ? <input className={inputCls} value={base} disabled readOnly /> : <Select value={f.incharge} onChange={set('incharge')} options={donationIncharges} placeholder="Select / Search Incharge" />}</Field>
-          {base ? <Field label="Lay Leader:"><Select value={ll} onChange={setLl} options={[{ value: '', label: '— None —' }, ...myLeaders]} placeholder="Select Lay Leader" /></Field> : null}
+          <Field label="Incharge:" required><Select value={f.incharge} onChange={set('incharge')} options={donationIncharges} placeholder="Select / Search Incharge" /></Field>
           <CommunicateField value={f.communicate} onChange={set('communicate')} />
           <div className="md:col-span-2"><Field label="Notes"><textarea rows={3} className={inputCls} placeholder="Enter notes" value={f.notes} onChange={(e) => set('notes')(e.target.value)} /></Field></div>
           <div className="md:col-span-2"><Field label="Scanned Copy of the form:"><FileField file={f.scan_file} onChange={set('scan_file')} /></Field></div>
