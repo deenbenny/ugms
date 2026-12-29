@@ -41,9 +41,12 @@ function MemberForm({ row, onClose, onSaved }) {
   const set = (k) => (v) => setF((s) => ({ ...s, [k]: v }))
   useEffect(() => { if (scope) setF((x) => ({ ...x, incharge: scope })) }, [scope]) // a login linked to an incharge always saves under that incharge
   const setContact = (i, k, v) => setF((s) => ({ ...s, additional_contacts: s.additional_contacts.map((c, j) => (j === i ? { ...c, [k]: v } : c)) }))
+  const [ll, setLl] = useState(row?.lay_leader || '') // a login linked to an incharge picks one of its own lay leaders here
+  const myLeaders = donationIncharges.filter((o) => o.startsWith(`${scope}_LL_`)).map((o) => o.slice(`${scope}_LL_`.length))
   const submit = async (e) => {
     e.preventDefault(); setError(''); setSaving(true)
-    try { await (row ? call(`/api/members/${row.id}`, 'PUT', f) : call('/api/members', 'POST', f)); onSaved() }
+    const body = scope ? { ...f, incharge: ll ? `${scope}_LL_${ll}` : scope } : f
+    try { await (row ? call(`/api/members/${row.id}`, 'PUT', body) : call('/api/members', 'POST', body)); onSaved() }
     catch (err) { setError(err.message); setSaving(false) }
   }
   const txt = (k, placeholder, extra = {}) => <input className={inputCls} placeholder={placeholder} value={f[k]} onChange={(e) => set(k)(e.target.value)} {...extra} />
@@ -76,6 +79,7 @@ function MemberForm({ row, onClose, onSaved }) {
           <Field label="Aadhar Number:">{txt('aadhar', 'Enter Aadhar Number', { inputMode: 'numeric', maxLength: 12, onChange: (e) => set('aadhar')(e.target.value.replace(/\D/g, '')) })}</Field>
           <Field label="Mission Interest:">{txt('mission_interest', 'Enter Mission Interest')}</Field>
           <Field label="Incharge:" required>{scope != null || (row && !founder) ? <input className={inputCls} value={scope ?? (row.lay_leader ? `${row.incharge}_LL_${row.lay_leader}` : row.incharge)} disabled readOnly /> : <Select value={f.incharge} onChange={set('incharge')} options={donationIncharges} placeholder="Select Incharge" />}</Field>
+          {scope ? <Field label="Lay Leader:"><Select value={ll} onChange={setLl} options={[{ value: '', label: '— None —' }, ...myLeaders]} placeholder="Select Lay Leader" /></Field> : null}
           <Field label="Notes:" className="md:col-span-2"><textarea className={inputCls} rows={3} placeholder="Enter Notes" value={f.notes} onChange={(e) => set('notes')(e.target.value)} /></Field>
           <div className="mb-4"><CommunicateField value={f.communicate} onChange={set('communicate')} /></div>
           <div className="mb-4">

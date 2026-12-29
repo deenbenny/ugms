@@ -16,9 +16,11 @@ async function nextNumber(t, table, col, prefix) {
 }
 const NO_MOBILE_CONTACT = '9620591818' // contact stored for families and family members without a mobile number
 
-// A lay leader must work under the record's incharge. Logins linked to an incharge cannot set one: new records get none, edits keep the saved one.
+// A lay leader must work under the record's incharge. On families and members, a login linked to an incharge may set one of its own incharge's lay leaders;
+// on organizations such logins cannot set one: new records get none, edits keep the saved one.
+const SCOPED_LL = ['families', 'members']
 async function llOk(req, res, data, table, rowId) { // table is always a fixed name from the caller
-  if (req.scope != null) data.lay_leader = rowId ? ((await db.prepare(`SELECT lay_leader FROM ${table} WHERE id=?`).get(rowId))?.lay_leader || '') : ''
+  if (req.scope != null && !SCOPED_LL.includes(table)) data.lay_leader = rowId ? ((await db.prepare(`SELECT lay_leader FROM ${table} WHERE id=?`).get(rowId))?.lay_leader || '') : ''
   if (data.lay_leader && !(await layLeaders(data.incharge)).includes(data.lay_leader)) { bad(res, 'Select a valid lay leader.'); return false }
   return true
 }
@@ -147,7 +149,7 @@ r.put('/families/:id', async (req, res) => {
   if (!await llOk(req, res, data, 'families', n)) return
   const old = await db.prepare('SELECT * FROM families WHERE id=?').get(n) || {}
   const ex = await familyExtra(req.body || {}, data, old); if (ex.error) return bad(res, ex.error)
-  if (!canDelete(req.user.email)) { data.incharge = old.incharge; data.lay_leader = old.lay_leader } // only the founder can change the incharge
+  if (!canDelete(req.user.email)) { data.incharge = old.incharge; if (req.scope == null) data.lay_leader = old.lay_leader } // only the founder can change the incharge (a login linked to an incharge may still choose its own lay leaders)
   const changes = await db.tx(async (t) => {
     const info = await t.prepare('UPDATE families SET name=?,region=?,contact=?,no_mobile=?,incharge=?,lay_leader=?,communicate=?,' + FAMILY_EXTRA.map((k) => `${k}=?`).join(',') + ' WHERE id=?')
       .run(data.name, data.region, data.contact, data.no_mobile, data.incharge, data.lay_leader, data.communicate, ...FAMILY_EXTRA.map((k) => data[k]), n)
@@ -207,7 +209,7 @@ r.put('/members/:id', async (req, res) => {
   if (!await llOk(req, res, data, 'members', n)) return
   const fid = Number(req.body.family_id)
   if (!await db.prepare('SELECT 1 FROM families WHERE id=?').get(fid) || !await inScope(db, req, 'families', fid)) return bad(res, 'Select a family.')
-  if (!canDelete(req.user.email)) { const was = await db.prepare('SELECT incharge, lay_leader FROM members WHERE id=?').get(n); if (was) { data.incharge = was.incharge; data.lay_leader = was.lay_leader } } // only the founder can change the incharge
+  if (!canDelete(req.user.email)) { const was = await db.prepare('SELECT incharge, lay_leader FROM members WHERE id=?').get(n); if (was) { data.incharge = was.incharge; if (req.scope == null) data.lay_leader = was.lay_leader } } // only the founder can change the incharge (a login linked to an incharge may still choose its own lay leaders)
   const info = await db.prepare('UPDATE members SET family_id=?,name=?,contact=?,no_mobile=?,pan=?,incharge=?,lay_leader=?,communicate=?,dob=?,wedding_date=?,gender=?,magazine=?,title=?,first_name=?,middle_name=?,last_name=?,relationship=?,nationality=?,denomination=?,education=?,occupation=?,aadhar=?,mission_interest=?,notes=?,additional_contacts=?,email=?,membership_date=COALESCE(?, membership_date) WHERE id=?')
     .run(fid, data.name, data.contact, data.no_mobile, data.pan, data.incharge, data.lay_leader, data.communicate, data.dob, data.wedding_date, data.gender, data.magazine, data.title, data.first_name, data.middle_name, data.last_name, data.relationship, data.nationality, data.denomination, data.education, data.occupation, data.aadhar, data.mission_interest, data.notes, data.additional_contacts, data.email, data.membership_date || null, n)
   info.changes ? res.json({ ok: true }) : res.status(404).json({ error: 'Not found' })

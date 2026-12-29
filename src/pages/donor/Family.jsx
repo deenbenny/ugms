@@ -15,9 +15,12 @@ function FamilyForm({ row, onClose, onSaved }) {
   const [saving, setSaving] = useState(false)
   const set = (k) => (v) => setF((s) => ({ ...s, [k]: v }))
   useEffect(() => { if (scope) setF((x) => ({ ...x, incharge: scope })) }, [scope]) // a login linked to an incharge always saves under that incharge
+  const [ll, setLl] = useState(row?.lay_leader || '') // a login linked to an incharge picks one of its own lay leaders here
+  const myLeaders = donationIncharges.filter((o) => o.startsWith(`${scope}_LL_`)).map((o) => o.slice(`${scope}_LL_`.length))
   const submit = async (e) => {
     e.preventDefault(); setError(''); setSaving(true)
-    try { await (row ? call(`/api/families/${row.id}`, 'PUT', f) : call('/api/families', 'POST', f)); onSaved() }
+    const body = scope ? { ...f, incharge: ll ? `${scope}_LL_${ll}` : scope } : f
+    try { await (row ? call(`/api/families/${row.id}`, 'PUT', body) : call('/api/families', 'POST', body)); onSaved() }
     catch (err) { setError(err.message); setSaving(false) }
   }
   return (
@@ -39,6 +42,7 @@ function FamilyForm({ row, onClose, onSaved }) {
           <Field label="Family Region:" required><Select value={f.region} onChange={set('region')} options={regions} placeholder="Select / Search Region" /></Field>
           <PhoneField noMobileContact="9620591818" contact={f.contact} noMobile={f.no_mobile} onContact={set('contact')} onNoMobile={set('no_mobile')} />
           <Field label="Incharge:" required>{scope != null || (row && !founder) ? <input className={inputCls} value={scope ?? (row.lay_leader ? `${row.incharge}_LL_${row.lay_leader}` : row.incharge)} disabled readOnly /> : <Select value={f.incharge} onChange={set('incharge')} options={donationIncharges} placeholder="Select / Search Incharge" />}</Field>
+          {scope ? <Field label="Lay Leader:"><Select value={ll} onChange={setLl} options={[{ value: '', label: '— None —' }, ...myLeaders]} placeholder="Select Lay Leader" /></Field> : null}
           <CommunicateField value={f.communicate} onChange={set('communicate')} />
           <div className="md:col-span-2"><Field label="Notes"><textarea rows={3} className={inputCls} placeholder="Enter notes" value={f.notes} onChange={(e) => set('notes')(e.target.value)} /></Field></div>
           <div className="md:col-span-2"><Field label="Scanned Copy of the form:"><FileField file={f.scan_file} onChange={set('scan_file')} /></Field></div>

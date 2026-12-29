@@ -17,7 +17,7 @@ const OWNED = [
   [/^\/allocations\/(\d+)\/(reschedule|return)$/, 'box_allocations', 'created_by'],
 ]
 // Handlers that already limit themselves to the signed-in user's own activities.
-const SELF_SCOPED = [/^\/activities\/\d+\/status$/, /^\/activities\/\d+\/reminders$/]
+const SELF_SCOPED = [/^\/activities\/\d+\/status$/, /^\/activities\/\d+\/reminders$/, /^\/donations\/\d+\/lay-leader$/]
 // Shared configuration with no owner: admins only for any change, including creating.
 const ADMIN_ONLY = /^\/(master|programs|sub-programs)(\/|$)/
 

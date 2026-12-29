@@ -1,11 +1,35 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Pencil, Check, X, Ban, Ellipsis, Share2, Mail, Download } from 'lucide-react'
+import { Pencil, Check, X, Ban, Ellipsis, Share2, Mail, Download, UserCog } from 'lucide-react'
 import { receiptBlob } from '../../receiptImage'
 import { call, openFile } from '../../api'
-import { useList, useCanDelete, useCanApprove } from '../../hooks'
-import { ListPage, RoundBtn, Modal, Field, inputCls, fmtDash, inr } from '../../components/ui'
+import { useList, useCanDelete, useCanApprove, useLookups } from '../../hooks'
+import { ListPage, RoundBtn, Modal, Field, inputCls, Select, FormFooter, fmtDash, inr } from '../../components/ui'
 import { useUsers } from '../../components/ui2'
+
+// The incharge (or the founder) picks one of the incharge's own lay leaders for a donation.
+function LayLeaderModal({ row, onClose, onSaved }) {
+  const { donationIncharges = [] } = useLookups()
+  const [ll, setLl] = useState(row.lay_leader || '')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const mine = donationIncharges.filter((o) => o.startsWith(`${row.incharge}_LL_`)).map((o) => o.slice(`${row.incharge}_LL_`.length))
+  const submit = async (e) => {
+    e.preventDefault(); setError(''); setSaving(true)
+    try { await call(`/api/donations/${row.id}/lay-leader`, 'PATCH', { lay_leader: ll }); onSaved() } catch (err) { setError(err.message); setSaving(false) }
+  }
+  return (
+    <Modal title={`Lay Leader - ${row.receipt_number}`} onClose={onClose}>
+      <form onSubmit={submit} noValidate>
+        <div className="p-4">
+          <Field label="Incharge:"><input className={inputCls} value={row.incharge} disabled readOnly /></Field>
+          <Field label="Lay Leader:"><Select value={ll} onChange={setLl} options={[{ value: '', label: '— None —' }, ...mine]} placeholder="Select Lay Leader" /></Field>
+        </div>
+        <FormFooter error={error} saving={saving} onClose={onClose} />
+      </form>
+    </Modal>
+  )
+}
 
 export function FilterModal({ title, statusLabel, value, onApply, onClose, statuses = ['Pending', 'Approved'] }) {
   const users = useUsers()
@@ -118,6 +142,8 @@ function MoreMenu({ row, onDelete, onView, canDelete }) {
 export default function Donation() {
   const founder = useCanDelete()
   const approver = useCanApprove()
+  const { scope } = useLookups()
+  const [leaderRow, setLeaderRow] = useState(null)
   const nav = useNavigate()
   const [filter, setFilter] = useState({ from: '', to: '', status: '', user: '' })
   const [showFilter, setShowFilter] = useState(false)
@@ -154,9 +180,11 @@ export default function Donation() {
             {approver && <RoundBtn tone="green" label="Approve" onClick={() => ['Pending', 'Disabled'].includes(row.status) && window.confirm(`Approve receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}/approve`, 'PATCH'))}><Check size={14} className={['Pending', 'Disabled'].includes(row.status) ? '' : 'opacity-40'} /></RoundBtn>}
             {approver && <RoundBtn tone="red" label="Reject" onClick={() => row.status === 'Pending' && window.confirm(`Reject receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}/reject`, 'PATCH'))}><X size={14} className={row.status === 'Pending' ? '' : 'opacity-40'} /></RoundBtn>}
             {approver && <RoundBtn tone="slate" label="Disable" onClick={() => row.status === 'Approved' && window.confirm(`Disable receipt ${row.receipt_number}? It will no longer count in totals.`) && act(() => call(`/api/donations/${row.id}/disable`, 'PATCH'))}><Ban size={14} className={row.status === 'Approved' ? '' : 'opacity-40'} /></RoundBtn>}
+            {(founder || scope) && <RoundBtn tone="pink" label="Lay Leader" onClick={() => setLeaderRow(row)}><UserCog size={14} /></RoundBtn>}
             <MoreMenu canDelete={founder} row={row} onView={() => setViewing(row.id)} onDelete={() => window.confirm(`Delete receipt ${row.receipt_number}?`) && act(() => call(`/api/donations/${row.id}`, 'DELETE'))} />
           </>
         )} />
+      {leaderRow && <LayLeaderModal row={leaderRow} onClose={() => setLeaderRow(null)} onSaved={() => { setLeaderRow(null); list.reload() }} />}
       {showFilter && <FilterModal statuses={['Pending', 'Approved', 'Rejected', 'Disabled']} title="Filter Donation" statusLabel="Donation Status:" value={filter} onClose={() => setShowFilter(false)} onApply={(v) => { setFilter(v); list.setPage(1); setShowFilter(false) }} />}
       {viewing && <Details id={viewing} onClose={() => setViewing(null)} />}
     </>

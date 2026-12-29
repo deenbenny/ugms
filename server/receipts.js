@@ -169,6 +169,16 @@ r.patch('/donations/:id/approve', async (req, res) => {
   const i = await db.prepare(`UPDATE donations SET status='Approved', approved_by=?, approved_at=${NOW} WHERE id=? AND status IN ('Pending','Disabled')`).run(req.user.email, n)
   i.changes ? res.json({ ok: true }) : bad(res, 'Only pending or disabled donations can be approved.', 409)
 })
+// The incharge (or the founder) changes the lay leader of a donation, from the incharge's own lay leaders. Nothing else on the donation changes.
+r.patch('/donations/:id/lay-leader', async (req, res) => {
+  const n = idParam(req, res); if (n === null) return
+  const d = await db.prepare('SELECT incharge FROM donations WHERE id=?').get(n)
+  if (!d || (req.scope != null && d.incharge !== req.scope)) return bad(res, 'Not found', 404)
+  const lay = str(req.body?.lay_leader)
+  if (lay && !(await layLeaders(d.incharge)).includes(lay)) return bad(res, 'Select a valid lay leader.')
+  await db.prepare('UPDATE donations SET lay_leader=? WHERE id=?').run(lay, n)
+  res.json({ ok: true })
+})
 r.patch('/donations/:id/reject', async (req, res) => {
   const n = idParam(req, res); if (n === null) return
   const i = await db.prepare("UPDATE donations SET status='Rejected' WHERE id=? AND status='Pending'").run(n)
