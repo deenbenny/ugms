@@ -22,7 +22,7 @@ export function Table({ columns, rows, footer, pager }) {
           <thead className="bg-slate-50 dark:bg-slate-700/40">
             <tr className="bg-gradient-to-r from-[#3d0f38] to-[#6a1b61] dark:from-slate-700 dark:to-slate-700 text-white">{columns.map((c, i) => <th key={i} className={`px-3 py-2.5 text-xs font-bold font-menu uppercase tracking-wider ${i && !pager ? 'text-right' : 'text-left'}`}>{c}</th>)}</tr>
           </thead>
-          <tbody>
+          <tbody className="font-rows">
             {shown.length === 0 && <tr><td colSpan={columns.length} className="text-center py-6 text-slate-500">No records found</td></tr>}
             {shown.map((r, i) => <tr key={i} className="border-t border-slate-200 dark:border-slate-700">{r.map((c, j) => <td key={j} className={`px-3 py-2 ${j && !pager ? 'text-right' : ''}`}>{c}</td>)}</tr>)}
           </tbody>

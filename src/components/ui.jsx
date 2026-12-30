@@ -205,12 +205,12 @@ export function ListPage({ title, crumb = 'Donor', searchOptions, placeholder, t
                     </tr>
                   )}
                 </thead>
-                <tbody>
+                <tbody className="font-rows">
                   {rows.length === 0 && <tr><td colSpan={shown.length + 2} className="text-center py-8 text-slate-500">No records found</td></tr>}
                   {rows.map((row, i) => (
                     <tr key={row.id} className={`border-t border-slate-200 dark:border-slate-700 h-[73px] ${rowClass ? rowClass(row) : ''}`}>
                       <td className="px-4">{(page - 1) * size + i + 1}</td>
-                      {shown.map((c) => <td key={c.key} className="px-4 font-medium">{c.render ? c.render(row) : row[c.key]}</td>)}
+                      {shown.map((c) => <td key={c.key} className={`px-4 font-medium ${c.key === 'contact' ? 'whitespace-nowrap' : ''}`}>{c.render ? c.render(row) : row[c.key]}</td>)}
                       <td className="px-4"><div className="flex justify-end gap-2">{actions(row)}</div></td>
                     </tr>
                   ))}
