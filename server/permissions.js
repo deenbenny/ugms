@@ -33,6 +33,11 @@ const MASTER_USERS = (process.env.UGMS_MASTER_EMAILS || 'ugmsfoundergs@gmail.com
   .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
 export const canMaster = (email) => MASTER_USERS.includes(String(email || '').trim().toLowerCase())
 
+// Users and Lay Leaders management is limited to these users. Override with UGMS_USER_ADMIN_EMAILS (comma separated).
+const USER_ADMINS = (process.env.UGMS_USER_ADMIN_EMAILS || 'ugmsfoundergs@gmail.com')
+  .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
+export const canUserAdmin = (email) => USER_ADMINS.includes(String(email || '').trim().toLowerCase())
+
 // Collection Box is switched off for everyone for now. Set UGMS_COLLECTION_BOX=on on the host to turn it back on.
 export const BOX_ENABLED = String(process.env.UGMS_COLLECTION_BOX || '').toLowerCase() === 'on'
 const BOX_PATH = /^\/(boxes|allocations|reports\/collection-box)(\/|$)/
@@ -58,6 +63,7 @@ export const guard = async (req, res, next) => {
   req.scope = role === 'admin' ? null : ((await db.prepare('SELECT incharge FROM users WHERE id=?').get(req.user.sub))?.incharge || '')
   if (!BOX_ENABLED && BOX_PATH.test(req.path)) return deny(res, 'Collection Box is not available yet.')
   if (/^\/master(\/|$)/.test(req.path) && !canMaster(req.user?.email)) return deny(res, 'Master Data is available to the founder account only.')
+  if (/^\/user-admin(\/|$)/.test(req.path)) return canUserAdmin(req.user?.email) ? next() : deny(res, 'Users and Lay Leaders are available to the founder account only.')
   if (FOUNDER_EDIT(req) && !canDelete(req.user?.email)) return deny(res, 'Only the founder account can edit or delete this.')
   if (DONOR_DELETE(req) && !canDelete(req.user?.email)) return deny(res, 'Only the founder account can delete families and members.')
   if (DONATION_DECISION(req) && !DONATION_APPROVERS.includes(String(req.user?.email || '').trim().toLowerCase())) return deny(res, 'Only the founder account can approve, reject, disable or delete donation receipts and deposits.')

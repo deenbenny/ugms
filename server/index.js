@@ -10,7 +10,7 @@ import { JWT_SECRET, PORT, HOST } from './config.js'
 import { requireAuth, BOOT_ID } from './auth.js'
 import { isDate, today, str, bad } from './util.js'
 import { regions } from './lookups.js'
-import { guard, roleOf, canMaster, canDelete, canApprove, BOX_ENABLED } from './permissions.js'
+import { guard, roleOf, canMaster, canDelete, canApprove, canUserAdmin, BOX_ENABLED } from './permissions.js'
 import donors from './donors.js'
 import programs from './programs.js'
 import receipts from './receipts.js'
@@ -20,6 +20,7 @@ import master from './master.js'
 import boxes from './boxes.js'
 import reports from './reports.js'
 import dashboard from './dashboard.js'
+import userAdmin from './useradmin.js'
 
 const app = express()
 app.disable('x-powered-by')
@@ -56,7 +57,7 @@ app.post('/api/auth/login', async (req, res) => {
 app.get('/api/auth/me', requireAuth, async (req, res) => {
   const u = await db.prepare('SELECT email, name, sex, incharge, created_at, mobile, joining_date, region, dob, address, wedding_date FROM users WHERE id = ?').get(req.user.sub)
   if (!u) return res.status(401).json({ error: 'Unauthorized' })
-  res.json({ user: { ...u, role: roleOf(u.email), master: canMaster(u.email), canDelete: canDelete(u.email), canApprove: canApprove(u.email), box: BOX_ENABLED } })
+  res.json({ user: { ...u, role: roleOf(u.email), master: canMaster(u.email), canDelete: canDelete(u.email), canApprove: canApprove(u.email), userAdmin: canUserAdmin(u.email), box: BOX_ENABLED } })
 })
 
 // A login edits its own profile details (email and role are not editable here). The name is used everywhere: receipts, deposits and lists read it from here.
@@ -93,7 +94,7 @@ app.post('/api/auth/password', requireAuth, async (req, res) => {
   res.json({ ok: true })
 })
 
-app.use('/api', requireAuth, guard, donors, programs, receipts, tasks, imports, master, boxes, reports, dashboard)
+app.use('/api', requireAuth, guard, donors, programs, receipts, tasks, imports, master, boxes, reports, dashboard, userAdmin)
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }))
 // Serve the built app (npm run build) so the whole thing runs on one port, e.g. behind a tunnel.
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist')

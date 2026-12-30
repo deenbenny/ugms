@@ -66,8 +66,9 @@ await db.tx(async (t) => {
 })
 // Lay leaders work under an incharge. They have no login; they only appear as a choice on the donation form.
 const LAY_LEADERS = [['Mr. T. Vijaya Sankar', 'Veerapatheeran'], ['Mr. T. Vijaya Sankar', 'Sheela Mohanraj'], ['Mr. T. Vijaya Sankar', 'Vijila Nesa Malar'], ['Mr. T. Vijaya Sankar', 'Jenifer Vijay'], ['Mr. T. Vijaya Sankar', 'Rathnakumar'], ['Mr. S. Rivington Jebaraj', 'Ramesh Roy'], ['Mr. S. Rivington Jebaraj', 'Girija Retnaraj']]
-for (const [i, n] of LAY_LEADERS) {
-  if (!(await db.get('SELECT 1 FROM lay_leaders WHERE incharge=? AND name=?', i, n))) await db.prepare('INSERT INTO lay_leaders (incharge, name) VALUES (?,?)').run(i, n)
+// Seeded only into an empty table: the founder now manages lay leaders in the app (Users > Lay Leaders), so renamed or deleted ones must not come back.
+if (!(await db.get('SELECT 1 FROM lay_leaders LIMIT 1'))) {
+  for (const [i, n] of LAY_LEADERS) await db.prepare('INSERT INTO lay_leaders (incharge, name) VALUES (?,?)').run(i, n)
 }
 // Titles shown with the lay leader's name on the receipt. Only fills in a title that is still empty.
 for (const [n, t] of [['Veerapatheeran', 'Mr.'], ['Sheela Mohanraj', 'Mrs.'], ['Vijila Nesa Malar', 'Mrs.'], ['Jenifer Vijay', 'Mrs.'], ['Girija Retnaraj', 'Mrs.'], ['Rathnakumar', 'Mr.'], ['Ramesh Roy', 'Mr.']])

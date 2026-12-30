@@ -40,6 +40,11 @@ export function useCanDelete() {
   useEffect(() => { call('/api/auth/me').then((d) => setOk(!!d.user?.canDelete)).catch(() => {}) }, [])
   return ok
 }
+export function useUserAdmin() {
+  const [ok, setOk] = useState(false)
+  useEffect(() => { call('/api/auth/me').then((d) => setOk(!!d.user?.userAdmin)).catch(() => {}) }, [])
+  return ok
+}
 export function useCanApprove() {
   const [ok, setOk] = useState(false)
   useEffect(() => { call('/api/auth/me').then((d) => setOk(!!d.user?.canApprove)).catch(() => {}) }, [])
