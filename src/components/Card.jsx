@@ -52,7 +52,7 @@ export function Bars({ rows }) {
     <ul className="space-y-3">
       {rows.map((r) => (
         <li key={r.name} className="grid grid-cols-[7rem_1fr_6.5rem] md:grid-cols-[13rem_1fr_9rem] items-center gap-4 text-sm">
-          <span className="break-words min-w-0" title={r.name}>{r.name.includes('_LL_') ? r.name.split('_LL_').slice(1).join('_LL_') : r.name}</span>
+          <span className="break-words min-w-0" title={r.name}>{r.label || (r.name.includes('_LL_') ? r.name.split('_LL_').slice(1).join('_LL_') : r.name)}</span>
           <div className="h-3 rounded bg-slate-100 dark:bg-slate-700"><div className="h-3 rounded bg-brand" style={{ width: `${Math.max(2, (r.amount / max) * 100)}%` }} /></div>
           <span className="text-right font-medium">₹{r.amount.toLocaleString('en-IN')} <span className="text-slate-400 font-normal">({r.count})</span></span>
         </li>
