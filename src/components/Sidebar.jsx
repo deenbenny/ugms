@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react'
 import { nav } from '../nav'
 import { call } from '../api'
 
-const base = 'flex items-center gap-3 px-6 py-2.5 text-sm text-slate-600 hover:text-brand dark:text-slate-300'
+const base = 'flex items-center gap-3 px-6 py-2.5 text-sm text-pink-100/80 hover:text-white'
 
 function Group({ item }) {
   const { pathname } = useLocation()
@@ -14,12 +14,12 @@ function Group({ item }) {
   const Icon = item.icon
   return (
     <div>
-      <button onClick={() => setOpen(!open)} className={`${base} w-full ${active ? 'text-brand' : ''}`}>
+      <button onClick={() => setOpen(!open)} className={`${base} w-full ${active ? '!text-[#e3a6da]' : ''}`}>
         <Icon size={18} /><span className="flex-1 text-left">{item.label}</span>
         <ChevronRight size={14} className={`transition ${open ? 'rotate-90' : ''}`} />
       </button>
       {open && item.children.map(([label, to]) => (
-        <NavLink key={to} to={to} className={({ isActive }) => `block pl-14 pr-6 py-2 text-sm hover:text-brand ${isActive ? 'text-brand font-medium' : 'text-slate-500'}`}>{label}</NavLink>
+        <NavLink key={to} to={to} className={({ isActive }) => `block pl-14 pr-6 py-2 text-sm hover:text-white ${isActive ? 'text-[#e3a6da] font-medium' : 'text-pink-100/60'}`}>{label}</NavLink>
       ))}
     </div>
   )
@@ -35,13 +35,13 @@ export default function Sidebar({ open, onClose, collapsed }) {
   return (
     <>
     {open && <div className="fixed inset-0 z-30 bg-slate-900/50 md:hidden" onClick={onClose} aria-hidden="true" />}
-    <aside className={`w-64 shrink-0 bg-[#fcf6fc] dark:bg-slate-800 border-r border-[#ead3ea] dark:border-slate-700 min-h-screen fixed inset-y-0 left-0 z-40 overflow-y-auto transition-transform md:static md:translate-x-0 md:overflow-visible ${collapsed ? 'md:hidden' : ''} ${open ? 'translate-x-0' : '-translate-x-full'}`}>
-      <div className="h-[70px] flex items-center justify-center border-b border-slate-200 dark:border-slate-700">
-        <img src="/logo.png" alt="UGMS logo" className="w-11 h-11 rounded-full object-cover scale-[1.08] mr-3" /><span className="text-2xl font-bold text-brand tracking-tight">UGMS</span>
+    <aside className={`w-64 shrink-0 bg-gradient-to-b from-[#3d0f38] to-[#6a1b61] dark:from-slate-900 dark:to-slate-800 border-r border-[#3d0f38] dark:border-slate-700 min-h-screen fixed inset-y-0 left-0 z-40 overflow-y-auto transition-transform md:static md:translate-x-0 md:overflow-visible ${collapsed ? 'md:hidden' : ''} ${open ? 'translate-x-0' : '-translate-x-full'}`}>
+      <div className="h-[70px] flex items-center justify-center border-b border-white/10">
+        <img src="/logo.png" alt="UGMS logo" className="w-11 h-11 rounded-full object-cover scale-[1.08] mr-3" /><span className="text-2xl font-bold text-white tracking-tight">UGMS</span>
       </div>
       <nav className="py-3">
         {nav.filter((i) => (master || i.label !== 'Master Data') && (box || i.label !== 'Collection Box') && (userAdmin || i.label !== 'Users')).map((i) => (box || i.label !== 'Report' ? i : { ...i, children: i.children.filter(([l]) => l !== 'Collection Box') })).map((item) => item.children ? <Group key={item.label} item={item} /> : (
-          <NavLink key={item.to} to={item.to} className={({ isActive }) => `${base} ${isActive ? '!text-brand font-medium' : ''}`}>
+          <NavLink key={item.to} to={item.to} className={({ isActive }) => `${base} ${isActive ? '!text-[#e3a6da] font-medium bg-white/10' : ''}`}>
             <item.icon size={18} />{item.label}
           </NavLink>
         ))}
