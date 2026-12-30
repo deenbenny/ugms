@@ -41,27 +41,22 @@ export default function Backup() {
         {error && <p role="alert" className="text-sm text-red-600 mb-3">{error}</p>}
         {msg && <p className="text-sm text-emerald-600 mb-3">{msg}</p>}
         {!rows ? <Spinner /> : (
-          <div className="border border-slate-200 dark:border-slate-700 overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead><tr className="bg-gradient-to-r from-[#3d0f38] to-[#6a1b61] text-white">
-                {['Type', 'Created (UTC)', 'Size', 'File', 'Action'].map((h) => <th key={h} className="px-4 py-3.5 text-[13px] font-bold font-menu uppercase text-left tracking-wider">{h}</th>)}
-              </tr></thead>
-              <tbody className="font-rows">
-                {rows.length === 0 && <tr><td colSpan={5} className="text-center py-8 text-slate-500">No backups yet</td></tr>}
-                {rows.map((b) => (
-                  <tr key={b.name} className="border-t border-slate-200 dark:border-slate-700 h-14">
-                    <td className="px-4 capitalize">{b.kind === 'prerestore' ? 'Before restore' : b.kind === 'auto' ? 'Automatic' : 'Manual'}</td>
-                    <td className="px-4">{b.created}</td><td className="px-4">{kb(b.size)}</td><td className="px-4 text-xs break-all">{b.name}</td>
-                    <td className="px-4"><div className="flex gap-2">
-                      <RoundBtn tone="indigo" label="Download" onClick={() => download(`/api/admin/backups/${b.name}`, b.name).catch((e) => setError(e.message))}><Download size={14} /></RoundBtn>
-                      <RoundBtn tone="pink" label="Restore this backup" onClick={() => restoreAsk(`the backup from ${b.created}`) && run(() => call(`/api/admin/restore/${b.name}?confirm=RESTORE`, 'POST'), restoreResult)}><RotateCcw size={14} /></RoundBtn>
-                      <RoundBtn tone="red" label="Delete" onClick={() => window.confirm(`Delete ${b.name}?`) && run(() => call(`/api/admin/backups/${b.name}`, 'DELETE'), () => 'Backup deleted.')}><Trash2 size={14} /></RoundBtn>
-                    </div></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="border border-slate-200 dark:border-slate-700 font-rows text-sm">
+            {rows.length === 0 && <li className="text-center py-8 text-slate-500">No backups yet</li>}
+            {rows.map((b) => (
+              <li key={b.name} className="flex items-start justify-between gap-3 px-4 py-3 border-t first:border-t-0 border-slate-200 dark:border-slate-700">
+                <div className="min-w-0">
+                  <p className="font-medium">{b.kind === 'prerestore' ? 'Before restore' : b.kind === 'auto' ? 'Automatic' : 'Manual'} <span className="font-normal text-slate-500">· {b.created} UTC · {kb(b.size)}</span></p>
+                  <p className="text-xs text-slate-500 break-all">{b.name}</p>
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  <RoundBtn tone="indigo" label="Download" onClick={() => download(`/api/admin/backups/${b.name}`, b.name).catch((e) => setError(e.message))}><Download size={14} /></RoundBtn>
+                  <RoundBtn tone="pink" label="Restore this backup" onClick={() => restoreAsk(`the backup from ${b.created}`) && run(() => call(`/api/admin/restore/${b.name}?confirm=RESTORE`, 'POST'), restoreResult)}><RotateCcw size={14} /></RoundBtn>
+                  <RoundBtn tone="red" label="Delete" onClick={() => window.confirm(`Delete ${b.name}?`) && run(() => call(`/api/admin/backups/${b.name}`, 'DELETE'), () => 'Backup deleted.')}><Trash2 size={14} /></RoundBtn>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </Panel>
     </>

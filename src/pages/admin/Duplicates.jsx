@@ -13,25 +13,27 @@ function Group({ g, type, onMerged, onError }) {
     try { await call('/api/admin/duplicates/merge', 'POST', { type, keep_id: keep, remove_ids: remove }); onMerged() } catch (e) { onError(e.message) }
   }
   return (
-    <div className="border border-slate-200 dark:border-slate-700 rounded mb-4">
-      <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-slate-50 dark:bg-slate-700/40 text-sm font-semibold">
-        <span>{g.key}</span>
+    <div className="border border-slate-200 dark:border-slate-700 rounded mb-4 overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-slate-50 dark:bg-slate-700/40 text-sm font-semibold">
+        <span className="break-words min-w-0">{g.key}</span>
         <button onClick={merge} className="bg-brand hover:bg-brand-dark text-white text-xs font-semibold rounded px-3 py-1.5 transition duration-200">Merge into selected</button>
       </div>
-      <table className="w-full text-sm font-rows">
-        <tbody>
-          {g.items.map((x) => (
-            <tr key={x.id} className={`border-t border-slate-200 dark:border-slate-700 ${x.id === keep ? 'bg-emerald-50 dark:bg-emerald-950/20' : ''}`}>
-              <td className="px-4 py-2.5 w-10"><input type="radio" name={g.key} checked={x.id === keep} onChange={() => setKeep(x.id)} aria-label="Keep this one" /></td>
-              <td className="px-2">{x.donor_number || x.family_number}</td><td className="px-2 font-medium">{x.name}</td>
-              {type === 'members'
-                ? <><td className="px-2">{x.family}</td><td className="px-2">{x.contact}</td><td className="px-2">{x.pan || '—'}</td><td className="px-2">{x.donations} donation(s)</td></>
-                : <><td className="px-2">{x.region}</td><td className="px-2">{x.contact}</td><td className="px-2">{x.members} member(s)</td></>}
-              <td className="px-2">{x.incharge}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ul className="font-rows text-sm">
+        {g.items.map((x) => (
+          <li key={x.id} className={`border-t border-slate-200 dark:border-slate-700 ${x.id === keep ? 'bg-emerald-50 dark:bg-emerald-950/20' : ''}`}>
+            <label className="flex items-start gap-3 px-4 py-3 cursor-pointer">
+              <input type="radio" name={g.key} checked={x.id === keep} onChange={() => setKeep(x.id)} aria-label="Keep this one" className="mt-1 shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium break-words">{x.name} <span className="font-normal text-slate-500">· {x.donor_number || x.family_number}</span></span>
+                <span className="block text-slate-600 dark:text-slate-300 break-words">
+                  {type === 'members' ? `${x.family} · ${x.contact || 'no phone'} · PAN ${x.pan || '—'} · ${x.donations} donation(s)` : `${x.region} · ${x.contact || 'no phone'} · ${x.members} member(s)`}
+                </span>
+                <span className="block text-xs text-slate-500 break-words">{x.incharge}</span>
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
