@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react'
 import { nav } from '../nav'
 import { call } from '../api'
 
-const base = 'flex items-center gap-3 px-6 py-2.5 text-sm text-pink-100/80 hover:text-white'
+const base = 'flex items-center gap-3 px-6 py-3 text-[15px] font-semibold tracking-wide text-white/95 hover:text-[#f3c6ec] font-menu'
 
 function Group({ item }) {
   const { pathname } = useLocation()
@@ -14,12 +14,12 @@ function Group({ item }) {
   const Icon = item.icon
   return (
     <div>
-      <button onClick={() => setOpen(!open)} className={`${base} w-full ${active ? '!text-[#e3a6da]' : ''}`}>
+      <button onClick={() => setOpen(!open)} className={`${base} w-full ${active ? '!text-[#f3c6ec]' : ''}`}>
         <Icon size={18} /><span className="flex-1 text-left">{item.label}</span>
         <ChevronRight size={14} className={`transition ${open ? 'rotate-90' : ''}`} />
       </button>
       {open && item.children.map(([label, to]) => (
-        <NavLink key={to} to={to} className={({ isActive }) => `block pl-14 pr-6 py-2 text-sm hover:text-white ${isActive ? 'text-[#e3a6da] font-medium' : 'text-pink-100/60'}`}>{label}</NavLink>
+        <NavLink key={to} to={to} className={({ isActive }) => `block pl-14 pr-6 py-2 text-sm font-medium font-menu hover:text-white ${isActive ? 'text-[#f3c6ec] font-semibold' : 'text-pink-100/85'}`}>{label}</NavLink>
       ))}
     </div>
   )
@@ -41,7 +41,7 @@ export default function Sidebar({ open, onClose, collapsed }) {
       </div>
       <nav className="py-3">
         {nav.filter((i) => (master || i.label !== 'Master Data') && (box || i.label !== 'Collection Box') && (userAdmin || i.label !== 'Users')).map((i) => (box || i.label !== 'Report' ? i : { ...i, children: i.children.filter(([l]) => l !== 'Collection Box') })).map((item) => item.children ? <Group key={item.label} item={item} /> : (
-          <NavLink key={item.to} to={item.to} className={({ isActive }) => `${base} ${isActive ? '!text-[#e3a6da] font-medium bg-white/10' : ''}`}>
+          <NavLink key={item.to} to={item.to} className={({ isActive }) => `${base} ${isActive ? '!text-[#f3c6ec] font-semibold bg-white/10' : ''}`}>
             <item.icon size={18} />{item.label}
           </NavLink>
         ))}
