@@ -2,9 +2,3 @@
 @tailwind components;
 @tailwind utilities;
 body { @apply bg-[#f6ecf6] text-slate-800 dark:bg-slate-900 dark:text-slate-100; }
-
-/* UGMS logo as a faint watermark in the middle of every page (above the content but click-through, and below menus and dialogs). */
-body::after {
-  content: ''; position: fixed; inset: 0; z-index: 5; pointer-events: none;
-  background: url('/logo.png') center / min(70vw, 560px) no-repeat; opacity: 0.07;
-}
