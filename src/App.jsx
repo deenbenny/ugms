@@ -24,6 +24,7 @@ import ImportDonation from './pages/import/ImportDonation'
 import { DonorReport, BirthdayReport, DonationReport, FamilyDonationReport, DepositReport, TallyReport, CollectionBoxReport } from './pages/report/Reports'
 import MasterData from './pages/master/MasterData'
 import UsersPage from './pages/users/Users'
+import Incharges from './pages/users/Incharges'
 import LayLeaders from './pages/users/LayLeaders'
 import Box from './pages/box/Box'
 import Allocation from './pages/box/Allocation'
@@ -80,6 +81,7 @@ export default function App() {
         <Route path="/report/collection-box" element={<CollectionBoxReport />} />
         {['donor', 'receipt', 'task', 'general'].map((g) => <Route key={g} path={`/master-data/${g}`} element={<MasterData group={g} />} />)}
         <Route path="/users/users" element={<UsersPage />} />
+        <Route path="/users/incharges" element={<Incharges />} />
         <Route path="/users/lay-leaders" element={<LayLeaders />} />
         <Route path="/collection-box/box" element={<Box />} />
         <Route path="/collection-box/allocation" element={<Allocation />} />

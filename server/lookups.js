@@ -1,7 +1,10 @@
 import { db } from './db.js'
 
 // Fixed lists (not editable in Master Data).
-export const INCHARGES = ['Mr. T. Vijaya Sankar', 'Mrs. Subitha Sundarraj', 'Mr. S. Rivington Jebaraj', 'Mrs. Priscilla Suganthy Roselin']
+// The incharges live in the incharges table (managed in Users > Incharges). INCHARGES is the same array object for the whole run: refreshIncharges() refills it in place, so every importer sees changes at once.
+const FIRST_INCHARGES = ['Mr. T. Vijaya Sankar', 'Mrs. Subitha Sundarraj', 'Mr. S. Rivington Jebaraj', 'Mrs. Priscilla Suganthy Roselin']
+export const INCHARGES = []
+export const refreshIncharges = async () => { INCHARGES.splice(0, INCHARGES.length, ...(await db.all('SELECT name FROM incharges ORDER BY id')).map((r) => r.name)) }
 export const REFERENCE_REQUIRED = ['Cheque', 'DD'] // payment types that need number, date and a scanned copy (matched by name)
 export const FISCAL_YEARS = ['2025-26', '2026-27', '2027-28']
 export const ACCOUNTS = [
@@ -59,11 +62,16 @@ for (const [kind, olds] of Object.entries(OLD_LISTS)) {
 await loadNames()
 // Incharge names gained a title. Incharge is stored as plain text on each record, so rename the saved values once (a no-op after that).
 const INCHARGE_RENAMES = [['T. Vijaya Sankar', 'Mr. T. Vijaya Sankar'], ['S. Rivington Jebaraj', 'Mr. S. Rivington Jebaraj'], ['Priscilla Suganthy Roselin', 'Mrs. Priscilla Suganthy Roselin']]
-await db.tx(async (t) => {
-  for (const [from, to] of INCHARGE_RENAMES)
-    for (const tbl of ['users', 'lay_leaders', 'families', 'members', 'organizations', 'programs', 'sub_programs', 'donations', 'collection_boxes', 'box_allocations'])
-      await t.prepare(`UPDATE ${tbl} SET incharge=? WHERE incharge=?`).run(to, from)
-})
+const firstRun = !(await db.get('SELECT 1 FROM incharges LIMIT 1'))
+if (firstRun) {
+  await db.tx(async (t) => {
+    for (const [from, to] of INCHARGE_RENAMES)
+      for (const tbl of ['users', 'lay_leaders', 'families', 'members', 'organizations', 'programs', 'sub_programs', 'donations', 'collection_boxes', 'box_allocations'])
+        await t.prepare(`UPDATE ${tbl} SET incharge=? WHERE incharge=?`).run(to, from)
+    for (const n of FIRST_INCHARGES) await t.prepare('INSERT INTO incharges (name) VALUES (?)').run(n)
+  })
+}
+await refreshIncharges()
 // Lay leaders work under an incharge. They have no login; they only appear as a choice on the donation form.
 const LAY_LEADERS = [['Mr. T. Vijaya Sankar', 'Veerapatheeran'], ['Mr. T. Vijaya Sankar', 'Sheela Mohanraj'], ['Mr. T. Vijaya Sankar', 'Vijila Nesa Malar'], ['Mr. T. Vijaya Sankar', 'Jenifer Vijay'], ['Mr. T. Vijaya Sankar', 'Rathnakumar'], ['Mr. S. Rivington Jebaraj', 'Ramesh Roy'], ['Mr. S. Rivington Jebaraj', 'Girija Retnaraj']]
 // Seeded only into an empty table: the founder now manages lay leaders in the app (Users > Lay Leaders), so renamed or deleted ones must not come back.
