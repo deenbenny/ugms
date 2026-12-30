@@ -23,7 +23,7 @@ export const TODAY = "to_char(now() at time zone 'utc', 'YYYY-MM-DD')"
 const conv = (sql) => { let i = 0; return sql.replace(/\?/g, () => `$${++i}`) }
 // Keep the old "UNIQUE constraint failed" wording so existing error handling still recognises duplicates.
 const wrap = (e) => { if (e.code === '23505') e.message = `UNIQUE constraint failed: ${e.constraint || ''}`; return e }
-const NO_ID = /^\s*INSERT\s+INTO\s+(deposit_items|uploads|organization_settings)\b/i
+const NO_ID = /^\s*INSERT\s+INTO\s+(deposit_items|uploads|organization_settings|settings)\b/i
 
 // q(sql, args) -> pg result. Same small API for the pool and for a transaction client.
 const api = (q) => {
@@ -79,6 +79,24 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS joining_date TEXT NOT NULL DEFAULT ''
 ALTER TABLE users ADD COLUMN IF NOT EXISTS region TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS dob TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS address TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS locked INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS token_ver INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen TEXT NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS audit_log (
+  id ${ID},
+  at ${T},
+  user_email TEXT NOT NULL DEFAULT '',
+  method TEXT NOT NULL DEFAULT '',
+  path TEXT NOT NULL DEFAULT '',
+  status INTEGER NOT NULL DEFAULT 0,
+  summary TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS audit_log_at ON audit_log (id DESC);
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT ''
+);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS wedding_date TEXT NOT NULL DEFAULT '';
 
 CREATE TABLE IF NOT EXISTS incharges (

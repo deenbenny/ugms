@@ -1,6 +1,7 @@
 import express, { Router } from 'express'
 import path from 'node:path'
 import { db, NOW } from './db.js'
+import { getSettings } from './admin.js'
 import { INCHARGES, REFERENCE_REQUIRED, ACCOUNTS, paymentTypes, layLeaders, layLeaderTitled } from './lookups.js'
 import { str, bad, paging, like, orderBy, idParam, isDate, today, toPaise, asRupees, scoped, scopeIncharge, inScope, colFilters } from './util.js'
 import { saveUpload, uploadExists, readUpload, FILE_RE, MIME } from './files.js'
@@ -134,7 +135,8 @@ r.get('/donations/:id', async (req, res) => {
   // the incharge's name carries a title (Mr./Mrs.); use it when the user's own name is that incharge without the title
   const titled = u?.incharge && u?.name && u.incharge !== u.name && u.incharge.endsWith(` ${u.name}`) ? u.incharge : ''
   const received_by = (d.lay_leader && await layLeaderTitled(d.incharge, d.lay_leader)) || titled || u?.name || String(d.created_by || '').split('@')[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
-  res.json({ ...donOut(d), received_by, received_from: d.donor_name, donor_id: d.member_id ?? d.organization_id, lines, deposited: !!await db.prepare(`SELECT 1 WHERE ? IN (SELECT i.donation_id FROM deposit_items i JOIN deposits dp ON dp.id=i.deposit_id WHERE dp.status IN ('Pending','Approved'))`).get(n) })
+  const st = await getSettings()
+  res.json({ ...donOut(d), settings: { address: st.receipt_address, phones: st.receipt_phones, email: st.receipt_email, website: st.receipt_website, reg_no: st.receipt_reg_no }, received_by, received_from: d.donor_name, donor_id: d.member_id ?? d.organization_id, lines, deposited: !!await db.prepare(`SELECT 1 WHERE ? IN (SELECT i.donation_id FROM deposit_items i JOIN deposits dp ON dp.id=i.deposit_id WHERE dp.status IN ('Pending','Approved'))`).get(n) })
 })
 r.post('/donations', async (req, res) => {
   const { data, error } = await parseDonation(req.body || {}); if (error) return bad(res, error)

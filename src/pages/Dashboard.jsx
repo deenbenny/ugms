@@ -1,12 +1,32 @@
 import { useEffect, useState } from 'react'
 import { call } from '../api'
 import { getUser } from '../auth'
+import { Link } from 'react-router-dom'
 import { Card, Empty, Table, Bars } from '../components/Card'
+import { useUserAdmin } from '../hooks'
 import { Spinner, inr, fmtDate } from '../components/ui'
+
+// Things that need the founder's attention (only shown to the founder account).
+function Alerts() {
+  const [items, setItems] = useState(null)
+  useEffect(() => { call('/api/admin/alerts').then((d) => setItems(d.items)).catch(() => setItems([])) }, [])
+  const open = (items || []).filter((i) => i.count > 0)
+  if (!items) return null
+  return (
+    <Card title="Needs your attention">
+      {open.length === 0 ? <Empty>All clear. Nothing needs attention.</Empty> : (
+        <ul className="grid md:grid-cols-2 gap-x-8 gap-y-2 text-sm">
+          {open.map((i) => <li key={i.key}><Link to={i.link} className="flex items-center justify-between gap-3 hover:text-brand"><span>{i.label}</span><span className="bg-brand text-white rounded-full px-2.5 py-0.5 text-xs font-semibold">{i.count}</span></Link></li>)}
+        </ul>
+      )}
+    </Card>
+  )
+}
 
 const nameOf = () => { const u = getUser(); return u?.name || (u?.email || '').split('@')[0] || 'User' }
 
 export default function Dashboard() {
+  const userAdmin = useUserAdmin()
   const [fy, setFy] = useState('')
   const [d, setD] = useState(null)
   const [error, setError] = useState('')
@@ -32,6 +52,7 @@ export default function Dashboard() {
         </label>
       </div>
       {error && <p role="alert" className="text-sm text-red-600 mb-4">{error}</p>}
+      {userAdmin && <Alerts />}
       {!d ? (error ? null : <Spinner />) : (
         <>
           <Card title="Donation based on User - In This Financial Year">{d.by_incharge.length ? <Bars rows={d.by_incharge} /> : <Empty>No data available.</Empty>}</Card>

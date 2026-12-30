@@ -54,16 +54,26 @@ const FOUNDER_EDIT = (req) => (req.method === 'POST' && /^\/(programs|sub-progra
   || (req.method === 'DELETE' && /^\/(programs|sub-programs|donations|deposits)\/\d+$/.test(req.path))
   || (req.method === 'PATCH' && /^\/(programs|sub-programs)\/\d+\/restore$/.test(req.path))
 
+// Remember when a login was last active (at most once a minute per login), for the Sessions page.
+const seenAt = new Map()
+const touchSeen = (id) => {
+  const n = Date.now()
+  if (n - (seenAt.get(id) || 0) < 60000) return
+  seenAt.set(id, n)
+  db.prepare("UPDATE users SET last_seen=to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS') WHERE id=?").run(id).catch(() => {})
+}
 const deny = (res, msg) => res.status(403).json({ error: msg })
 
 export const guard = async (req, res, next) => {
   const role = roleOf(req.user?.email)
   req.user.role = role
   // Admins see everything. Everyone else only sees the families, members, donors and receipts of the incharge linked to their login ('' = none linked, sees nothing).
-  req.scope = role === 'admin' ? null : ((await db.prepare('SELECT incharge FROM users WHERE id=?').get(req.user.sub))?.incharge || '')
+  const me = req.me
+  touchSeen(req.user.sub)
+  req.scope = role === 'admin' ? null : (me.incharge || '')
   if (!BOX_ENABLED && BOX_PATH.test(req.path)) return deny(res, 'Collection Box is not available yet.')
   if (/^\/master(\/|$)/.test(req.path) && !canMaster(req.user?.email)) return deny(res, 'Master Data is available to the founder account only.')
-  if (/^\/user-admin(\/|$)/.test(req.path)) return canUserAdmin(req.user?.email) ? next() : deny(res, 'Users and Lay Leaders are available to the founder account only.')
+  if (/^\/(user-admin|admin)(\/|$)/.test(req.path)) return canUserAdmin(req.user?.email) ? next() : deny(res, 'Users and Lay Leaders are available to the founder account only.')
   if (FOUNDER_EDIT(req) && !canDelete(req.user?.email)) return deny(res, 'Only the founder account can edit or delete this.')
   if (DONOR_DELETE(req) && !canDelete(req.user?.email)) return deny(res, 'Only the founder account can delete families and members.')
   if (DONATION_DECISION(req) && !DONATION_APPROVERS.includes(String(req.user?.email || '').trim().toLowerCase())) return deny(res, 'Only the founder account can approve, reject, disable or delete donation receipts and deposits.')

@@ -59,7 +59,7 @@ r.post('/user-admin/users/:id/password', async (req, res) => {
   const n = idParam(req, res); if (n === null) return
   const pw = lowerPw(req.body?.password)
   if (pw.length < 8 || pw.length > 100) return bad(res, 'The password must be 8 to 100 characters.')
-  const i = await db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(bcrypt.hashSync(pw, 12), n)
+  const i = await db.prepare('UPDATE users SET password_hash=?, token_ver=token_ver+1 WHERE id=?').run(bcrypt.hashSync(pw, 12), n)
   i.changes ? res.json({ ok: true }) : bad(res, 'Not found', 404)
 })
 r.delete('/user-admin/users/:id', async (req, res) => {

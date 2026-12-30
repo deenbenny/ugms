@@ -22,6 +22,7 @@ import boxes from './boxes.js'
 import reports from './reports.js'
 import dashboard from './dashboard.js'
 import userAdmin from './useradmin.js'
+import adminTools, { auditMiddleware, audit, startAutoBackup } from './admin.js'
 
 const app = express()
 app.disable('x-powered-by')
@@ -44,14 +45,17 @@ app.post('/api/auth/login', async (req, res) => {
   const { email, password, remember } = req.body || {}
   if (typeof email !== 'string' || typeof password !== 'string') return res.status(400).json({ error: 'Email and password are required.' })
   if (blocked(req.ip)) return res.status(429).json({ error: 'Too many attempts. Try again later.' })
-  const user = await db.prepare('SELECT id, email, name, password_hash FROM users WHERE email = ?').get(email.trim().toLowerCase())
+  const user = await db.prepare('SELECT id, email, name, password_hash, locked, token_ver FROM users WHERE email = ?').get(email.trim().toLowerCase())
   const ok = await bcrypt.compare(password, user?.password_hash || DUMMY)
   if (!user || !ok) {
     fails.get(req.ip).push(Date.now())
     return res.status(401).json({ error: 'Invalid email or password.' })
   }
   fails.delete(req.ip)
-  const token = jwt.sign({ sub: user.id, email: user.email, name: user.name, boot: BOOT_ID }, JWT_SECRET, { expiresIn: remember ? '30d' : '8h' })
+  if (user.locked) return res.status(403).json({ error: 'This login is locked. Please contact the admin.' })
+  await db.prepare("UPDATE users SET last_login=to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS'), last_seen=to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS') WHERE id=?").run(user.id)
+  audit(user.email, 'LOGIN', '/auth/login', 200, 'Signed in')
+  const token = jwt.sign({ sub: user.id, email: user.email, name: user.name, boot: BOOT_ID, ver: user.token_ver }, JWT_SECRET, { expiresIn: remember ? '30d' : '8h' })
   res.json({ token, user: { email: user.email, name: user.name, role: roleOf(user.email) } })
 })
 
@@ -76,7 +80,7 @@ app.put('/api/auth/me', requireAuth, async (req, res) => {
   }
   await db.prepare('UPDATE users SET name=?, mobile=?, joining_date=?, region=?, dob=?, address=?, wedding_date=? WHERE id=?').run(name, mobile, joining_date, region, dob, address, wedding_date, req.user.sub)
   // a fresh token carries the new name (shown in the top bar), with the same expiry as the current one
-  const token = jwt.sign({ sub: req.user.sub, email: req.user.email, name, boot: BOOT_ID }, JWT_SECRET, { expiresIn: Math.max(60, (req.user.exp || 0) - Math.floor(Date.now() / 1000)) })
+  const token = jwt.sign({ sub: req.user.sub, email: req.user.email, name, boot: BOOT_ID, ver: req.user.ver || 0 }, JWT_SECRET, { expiresIn: Math.max(60, (req.user.exp || 0) - Math.floor(Date.now() / 1000)) })
   res.json({ ok: true, token })
 })
 
@@ -103,7 +107,7 @@ app.get('/api/version', (req, res) => {
   res.set('Cache-Control', 'no-store').json({ version: `${BOOT_ID}.${build}` })
 })
 
-app.use('/api', requireAuth, guard, donors, programs, receipts, tasks, imports, master, boxes, reports, dashboard, userAdmin)
+app.use('/api', requireAuth, guard, auditMiddleware, donors, programs, receipts, tasks, imports, master, boxes, reports, dashboard, userAdmin, adminTools)
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }))
 // Serve the built app (npm run build) so the whole thing runs on one port, e.g. behind a tunnel.
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist')
@@ -123,4 +127,5 @@ if (!await db.get('SELECT 1 FROM users LIMIT 1') && process.env.UGMS_ADMIN_EMAIL
   await db.prepare('INSERT INTO users (email, password_hash) VALUES (?, ?)').run(process.env.UGMS_ADMIN_EMAIL.trim().toLowerCase(), bcrypt.hashSync(process.env.UGMS_ADMIN_PASSWORD, 12))
   console.log('Created first user', process.env.UGMS_ADMIN_EMAIL)
 }
+startAutoBackup()
 app.listen(PORT, HOST, () => console.log(`UGMS API on http://${HOST}:${PORT}`))

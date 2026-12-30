@@ -26,6 +26,13 @@ import MasterData from './pages/master/MasterData'
 import UsersPage from './pages/users/Users'
 import Incharges from './pages/users/Incharges'
 import LayLeaders from './pages/users/LayLeaders'
+import Bulk from './pages/admin/Bulk'
+import Duplicates from './pages/admin/Duplicates'
+import Reminders from './pages/admin/Reminders'
+import Sessions from './pages/admin/Sessions'
+import Audit from './pages/admin/Audit'
+import Backup from './pages/admin/Backup'
+import Settings from './pages/admin/Settings'
 import Box from './pages/box/Box'
 import Allocation from './pages/box/Allocation'
 
@@ -83,6 +90,13 @@ export default function App() {
         <Route path="/users/users" element={<UsersPage />} />
         <Route path="/users/incharges" element={<Incharges />} />
         <Route path="/users/lay-leaders" element={<LayLeaders />} />
+        <Route path="/admin/bulk" element={<Bulk />} />
+        <Route path="/admin/duplicates" element={<Duplicates />} />
+        <Route path="/admin/reminders" element={<Reminders />} />
+        <Route path="/admin/sessions" element={<Sessions />} />
+        <Route path="/admin/audit" element={<Audit />} />
+        <Route path="/admin/backup" element={<Backup />} />
+        <Route path="/admin/settings" element={<Settings />} />
         <Route path="/collection-box/box" element={<Box />} />
         <Route path="/collection-box/allocation" element={<Allocation />} />
         <Route path="*" element={<Placeholder />} />

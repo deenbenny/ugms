@@ -30,6 +30,7 @@ export const REG_NO = 'Karnataka Society Registration No. DRB4/SOR/89/2026-27'
 export const UGMS_EMAIL = 'ugmsfoundergs@gmail.com'
 export const UGMS_WEBSITE = 'https://www.ugms.org.in/'
 export const UGMS_PHONES = '96 2059 1818 / 96 6363 1818'
+const DEFAULTS = { UGMS_ADDRESS, REG_NO, UGMS_EMAIL, UGMS_WEBSITE, UGMS_PHONES } // the founder can override these in Admin > Settings
 const money = (n) => Number(n).toLocaleString('en-IN', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src })
@@ -70,6 +71,9 @@ const ICONS = {
 const drawIcon = (x, name, cx, cy, col) => { x.save(); x.strokeStyle = col; x.fillStyle = col; x.lineWidth = 1.8; x.lineJoin = 'round'; x.lineCap = 'round'; ICONS[name](x, cx, cy); x.restore() }
 
 export async function receiptBlob(d) {
+  const ST = d.settings || {} // header details from Admin > Settings (empty = built-in text)
+  const UGMS_ADDRESS = ST.address || DEFAULTS.UGMS_ADDRESS, REG_NO = ST.reg_no || DEFAULTS.REG_NO, UGMS_EMAIL = ST.email || DEFAULTS.UGMS_EMAIL
+  const UGMS_WEBSITE = ST.website || DEFAULTS.UGMS_WEBSITE, UGMS_PHONES = ST.phones || DEFAULTS.UGMS_PHONES
   const W = 610, S = 2, PAD = 24, FONT = '"Helvetica Neue", Arial, sans-serif', SERIF = 'Georgia, serif', TX = PAD + 164
   const logo = await loadImg('/logo.png')
   const probe = document.createElement('canvas').getContext('2d')

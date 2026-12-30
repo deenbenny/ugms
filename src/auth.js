@@ -12,9 +12,13 @@ export const logout = () => { localStorage.removeItem(TOKEN); sessionStorage.rem
 
 // Signs the user out after 10 minutes without any activity. The last activity time is shared through localStorage,
 // so use in another tab counts too, and coming back to a phone that slept for longer than that also signs out.
-const IDLE_MS = 10 * 60 * 1000, ACTIVE = 'ugms_last_active'
+let IDLE_MS = 10 * 60 * 1000
+const ACTIVE = 'ugms_last_active'
 const touch = () => localStorage.setItem(ACTIVE, String(Date.now()))
 export function startIdleLogout() {
+  // the idle time is a setting (Admin > Settings); fetched now and refreshed every 10 minutes
+  const loadLimit = () => { if (isAuthed()) fetch('/api/settings', { headers: { Authorization: `Bearer ${getToken()}` } }).then((r) => r.ok && r.json()).then((s) => { const m = Number(s?.idle_minutes); if (m >= 1 && m <= 480) IDLE_MS = m * 60 * 1000 }).catch(() => {}) }
+  loadLimit(); setInterval(loadLimit, 600000)
   const check = () => {
     if (!isAuthed()) return
     if (Date.now() - Number(localStorage.getItem(ACTIVE) || Date.now()) > IDLE_MS) { logout(); location.hash = '#/auth/login'; location.reload() }
