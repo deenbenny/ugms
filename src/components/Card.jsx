@@ -20,7 +20,7 @@ export function Table({ columns, rows, footer, pager }) {
       <div className="border border-slate-200 dark:border-slate-700 overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 dark:bg-slate-700/40">
-            <tr>{columns.map((c, i) => <th key={i} className={`px-3 py-2 text-xs font-semibold uppercase ${i && !pager ? 'text-right' : 'text-left'}`}>{c}</th>)}</tr>
+            <tr className="bg-gradient-to-r from-[#3d0f38] to-[#6a1b61] dark:from-slate-700 dark:to-slate-700 text-white">{columns.map((c, i) => <th key={i} className={`px-3 py-2.5 text-xs font-bold font-menu uppercase tracking-wider ${i && !pager ? 'text-right' : 'text-left'}`}>{c}</th>)}</tr>
           </thead>
           <tbody>
             {shown.length === 0 && <tr><td colSpan={columns.length} className="text-center py-6 text-slate-500">No records found</td></tr>}

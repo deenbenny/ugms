@@ -55,7 +55,7 @@ export default function Deposit() {
   return (
     <>
       <ListPage {...list} columnFilters={list.filters} onColumnFilter={list.setColumnFilter} error={list.error || error} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize}
-        crumb="Receipt" title="Deposit" desc="Deposit list which helps you to add/ update/ maintain the deposit" addLabel="Add Deposit" onAdd={() => nav('/receipt/deposit/add')}
+        crumb="Receipt" title="Deposit" addLabel="Add Deposit" onAdd={() => nav('/receipt/deposit/add')}
         onFilter={() => setShowFilter(true)} filterActive={Object.keys(active).length > 0} placeholder={`Search by ${list.field === 'number' ? 'deposit number' : list.field}`}
         searchOptions={[['number', 'Deposit Number'], ['bank', 'Bank'], ['amount', 'Amount']]}
         columns={[

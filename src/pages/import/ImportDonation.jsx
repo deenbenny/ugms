@@ -78,7 +78,7 @@ export default function ImportDonation() {
 
   return (
     <>
-      <PageHeader title="Import Donation" desc="Import page which helps you to bulk import donations" crumb="Import" />
+      <PageHeader title="Import Donation" crumb="Import" />
       <Panel className="!p-0">
         <Tabs value={tab} onChange={reset} tabs={[['manual', 'Manual Donation'], ['digital', 'Digital Donation']]} />
         <div className="p-6">

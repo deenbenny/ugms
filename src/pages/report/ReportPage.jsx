@@ -26,7 +26,7 @@ function printTable(title, data) {
 /**
  * Generic report page. filters: [{ key, label, type: 'date'|'number'|'select', options (key of /reports/options or array), required, tabs }]
  */
-export default function ReportPage({ title, desc, endpoint, tabs, filters }) {
+export default function ReportPage({ title, endpoint, tabs, filters }) {
   const [tab, setTab] = useState(tabs?.[0]?.[0] || '')
   const [v, setV] = useState({})
   const [opts, setOpts] = useState({})
@@ -56,7 +56,7 @@ export default function ReportPage({ title, desc, endpoint, tabs, filters }) {
   const th = 'px-4 py-3 text-xs font-semibold uppercase text-left tracking-wide'
   return (
     <>
-      <PageHeader title={title} desc={desc} crumb="Report" />
+      <PageHeader title={title} crumb="Report" />
       <Panel className="!p-0">
         {tabs && <Tabs tabs={tabs} value={tab} onChange={setTab} />}
         <form onSubmit={generate} noValidate className="p-6">

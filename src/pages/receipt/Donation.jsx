@@ -155,7 +155,7 @@ export default function Donation() {
   return (
     <>
       <ListPage {...list} columnFilters={list.filters} onColumnFilter={list.setColumnFilter} error={list.error || error} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize} onSort={list.setSort}
-        crumb="Receipt" title="Donation" desc="Donation list which helps you to add/ update/ maintain the donation" addLabel="Add Donation" onAdd={() => nav('/receipt/donation/add')}
+        crumb="Receipt" title="Donation" addLabel="Add Donation" onAdd={() => nav('/receipt/donation/add')}
         onFilter={() => setShowFilter(true)} filterActive={Object.keys(active).length > 0} placeholder={`Search by ${list.field === 'receipt' ? 'receipt number' : list.field}`}
         searchOptions={[['receipt', 'Receipt Number'], ['donor', 'Donor'], ['organization', 'Organization']]}
         columns={[

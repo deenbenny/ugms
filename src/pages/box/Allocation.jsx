@@ -93,7 +93,7 @@ export default function Allocation() {
   return (
     <>
       <ListPage {...list} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize}
-        crumb="Collection Box" title="Collection Box Allocation" desc="Allocate collection boxes to donors, reschedule the opening or take them back" addLabel="Add Allocation" onAdd={() => setModal({ type: 'add' })}
+        crumb="Collection Box" title="Collection Box Allocation" addLabel="Add Allocation" onAdd={() => setModal({ type: 'add' })}
         searchOptions={[['donor', 'Donor Name'], ['box', 'Box Number'], ['incharge', 'Incharge']]} columnChooser={false}
         toolbarExtra={<select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className="border border-slate-200 dark:border-slate-600 rounded px-3 py-3 text-sm bg-transparent"><option value="">All statuses</option>{['Active', 'Returned'].map((s) => <option key={s}>{s}</option>)}</select>}
         columns={[{ key: 'box_number', label: 'Box Number' }, { key: 'donor_name', label: 'Donor' }, { key: 'incharge', label: 'Incharge' }, { key: 'assigned_date', label: 'Assigned', render: (r) => fmtDate(r.assigned_date) },

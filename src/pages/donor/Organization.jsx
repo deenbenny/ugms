@@ -55,7 +55,7 @@ export default function Organization() {
   return (
     <>
       <ListPage {...list} columnFilters={list.filters} onColumnFilter={list.setColumnFilter} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize}
-        title="Organization" desc="Organization page which helps you to add/ update/ maintain the organization" addLabel="Add Organization" onAdd={() => setEditing('new')}
+        title="Organization" addLabel="Add Organization" onAdd={() => setEditing('new')}
         searchOptions={[['name', 'Name'], ['number', 'Donor Number'], ['phone', 'Phone Number']]}
         columns={[
           { key: 'name', label: 'Name' },

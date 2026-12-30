@@ -36,7 +36,7 @@ export default function RecentActivity() {
   }, [])
   return (
     <>
-      <PageHeader title="Recent Activity" desc="Recent Activity page which shows latest deposits and donations for quick review" crumb="Dashboard" />
+      <PageHeader title="Recent Activity" crumb="Dashboard" />
       {error && <Panel><p role="alert" className="text-sm text-red-600">{error}</p></Panel>}
       <Block title="Recent Deposit" more="/receipt/deposit" rows={dep}
         columns={[['Deposit Date', (r) => fmtDate(r.deposit_date)], ['Account Name', (r) => r.account_name], ['Bank', (r) => r.bank], ['Amount', (r) => inr(r.amount)]]} />

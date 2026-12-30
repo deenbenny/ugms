@@ -42,7 +42,7 @@ function ItemList({ kind, label, crumb, editable, lockName }) {
   return (
     <>
       <ListPage {...list} error={list.error || error} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize}
-        crumb={crumb} title={label} desc={`Maintain the ${label.toLowerCase()} list`} placeholder="Filter Data" addLabel={editable ? `Add ${label}` : undefined} onAdd={() => setEditing('new')}
+        crumb={crumb} title={label} placeholder="Filter Data" addLabel={editable ? `Add ${label}` : undefined} onAdd={() => setEditing('new')}
         searchOptions={[['name', 'Name']]} columnChooser={false}
         columns={[{ key: 'name', label: 'Name' }, { key: 'description', label: 'Description' }]}
         actions={(row) => editable ? (
@@ -67,7 +67,7 @@ function Organization({ crumb }) {
   useEffect(() => { load() }, [])
   return (
     <>
-      <PageHeader title="Organization" desc="Details of your organization" crumb={crumb} />
+      <PageHeader title="Organization" crumb={crumb} />
       <Panel>
         {error && <p role="alert" className="text-sm text-red-600 mb-3">{error}</p>}
         {!org ? <Spinner /> : (

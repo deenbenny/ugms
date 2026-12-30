@@ -26,7 +26,7 @@ export default function Event() {
   }
   return (
     <>
-      <PageHeader title="Event" desc="Event page which helps you to add/ update/ maintain the event" crumb="Task" />
+      <PageHeader title="Event" crumb="Task" />
       <Panel className="!py-6">
         <div className="flex flex-wrap items-center gap-4">
           <label className="flex items-center gap-2 text-sm font-semibold">Region:

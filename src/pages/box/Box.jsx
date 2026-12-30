@@ -35,7 +35,7 @@ export default function Box() {
   return (
     <>
       <ListPage {...list} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize}
-        crumb="Collection Box" title="Collection Box" desc="Collection box page which helps you to add/ maintain the collection boxes" addLabel="Add Collection Box" onAdd={() => setAdding(true)}
+        crumb="Collection Box" title="Collection Box" addLabel="Add Collection Box" onAdd={() => setAdding(true)}
         searchOptions={[['number', 'Box Number'], ['incharge', 'Incharge']]} columnChooser={false}
         toolbarExtra={<select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className="border border-slate-200 dark:border-slate-600 rounded px-3 py-3 text-sm bg-transparent"><option value="">All statuses</option>{['Available', 'Allocated', 'Damaged'].map((s) => <option key={s}>{s}</option>)}</select>}
         columns={[{ key: 'box_number', label: 'Box Number' }, { key: 'incharge', label: 'Incharge' }, { key: 'description', label: 'Description' }, { key: 'status', label: 'Status' }]}

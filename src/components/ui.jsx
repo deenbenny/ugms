@@ -2,13 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { X, Search, ChevronDown, Plus, ListFilter, AlignRight, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react'
 
-export function PageHeader({ title, desc, crumb }) {
+export function PageHeader({ title, crumb }) {
   return (
     <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between mb-5">
       <div>
         <h1 className="text-2xl font-medium">{title}</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5">{desc}</p>
-      </div>
+              </div>
       <div className="flex items-center gap-3 text-sm pt-2">
         <Link to="/dashboard" className="text-brand font-medium">{crumb}</Link>
         <span className="text-slate-300">»</span>
@@ -124,7 +123,7 @@ function Pagination({ page, pages, onPage }) {
 }
 
 /** Shared list page: search bar, optional filter/column toggle, table, pagination. */
-export function ListPage({ title, desc, crumb = 'Donor', searchOptions, placeholder, toolbarExtra, rowClass, columnChooser, addLabel, columns, rows, total, loading, error, page, size, onPage, onSize, field, onField, q, onQ, sort, dir, onSort, actions, onAdd, columnFilters, onColumnFilter, onFilter, filterActive }) {
+export function ListPage({ title, crumb = 'Donor', searchOptions, placeholder, toolbarExtra, rowClass, columnChooser, addLabel, columns, rows, total, loading, error, page, size, onPage, onSize, field, onField, q, onQ, sort, dir, onSort, actions, onAdd, columnFilters, onColumnFilter, onFilter, filterActive }) {
   const [colsOpen, setColsOpen] = useState(false)
   const [visible, setVisible] = useState(() => new Set(columns.filter((c) => c.default !== false).map((c) => c.key)))
   const menu = useRef(null)
@@ -135,11 +134,11 @@ export function ListPage({ title, desc, crumb = 'Donor', searchOptions, placehol
   }, [])
   const shown = columns.filter((c) => visible.has(c.key))
   const pages = Math.max(1, Math.ceil(total / size))
-  const th = 'px-4 py-3 text-xs font-semibold uppercase text-left tracking-wide'
+  const th = 'px-4 py-3.5 text-[13px] font-bold font-menu uppercase text-left tracking-wider'
 
   return (
     <>
-      <PageHeader title={title} desc={desc} crumb={crumb} />
+      <PageHeader title={title} crumb={crumb} />
       <Panel className="!py-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {onColumnFilter ? <div /> : <div className="flex border border-slate-200 dark:border-slate-600 rounded w-full max-w-[512px]">
@@ -179,14 +178,14 @@ export function ListPage({ title, desc, crumb = 'Donor', searchOptions, placehol
             <div className={`border border-slate-200 dark:border-slate-700 overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 dark:bg-slate-700/40">
-                  <tr>
+                  <tr className="bg-gradient-to-r from-[#3d0f38] to-[#6a1b61] dark:from-slate-700 dark:to-slate-700 text-white">
                     <th className={th}>S.No</th>
                     {shown.map((c) => (
                       <th key={c.key} className={th} aria-sort={onSort && sort === c.key ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                         {onSort ? (
-                          <button type="button" onClick={() => onSort(c.key)} title={`Sort by ${c.label}`} className="inline-flex items-center gap-1 uppercase font-semibold tracking-wide hover:text-brand">
+                          <button type="button" onClick={() => onSort(c.key)} title={`Sort by ${c.label}`} className="inline-flex items-center gap-1 uppercase font-bold tracking-wider hover:text-brand-accent">
                             {c.label}
-                            {sort === c.key ? (dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />) : <ArrowUpDown size={12} className="opacity-40" />}
+                            {sort === c.key ? (dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />) : <ArrowUpDown size={12} className="opacity-60" />}
                           </button>
                         ) : c.label}
                       </th>

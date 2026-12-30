@@ -54,7 +54,7 @@ export default function Activity() {
 
   return (
     <>
-      <PageHeader title="Activity" desc="Activity page which helps you to add/ update/ maintain the activity" crumb="Task" />
+      <PageHeader title="Activity" crumb="Task" />
       <Panel className="!p-0">
         <Tabs value={tab} onChange={setTab} tabs={[['received', 'Activity Received'], ['assigned', 'Activity Assigned']]} />
         <div className="grid lg:grid-cols-[minmax(0,26rem)_1fr] gap-6 p-6">

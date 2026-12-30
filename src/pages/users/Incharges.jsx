@@ -40,7 +40,7 @@ export default function Incharges() {
   return (
     <>
       <ListPage {...list} columnFilters={list.filters} onColumnFilter={list.setColumnFilter} error={list.error || error} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize} onSort={list.setSort}
-        crumb="Users" title="Incharges" desc="Incharges which helps you to add/ rename/ delete the incharge names used across the app" addLabel="Add Incharge" onAdd={() => setEditing('new')}
+        crumb="Users" title="Incharges" addLabel="Add Incharge" onAdd={() => setEditing('new')}
         searchOptions={[['name', 'Name']]} columnChooser
         columns={[{ key: 'name', label: 'Incharge' }, { key: 'lay_leaders', label: 'Lay Leaders' }, { key: 'used', label: 'Used On', render: (r) => `${r.used} item(s)` }]}
         actions={(row) => (

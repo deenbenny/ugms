@@ -42,7 +42,7 @@ export default function LayLeaders() {
   return (
     <>
       <ListPage {...list} columnFilters={list.filters} onColumnFilter={list.setColumnFilter} error={list.error || error} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize} onSort={list.setSort}
-        crumb="Users" title="Lay Leaders" desc="Lay leaders working under each incharge; add, rename, disable or delete them" addLabel="Add Lay Leader" onAdd={() => setEditing('new')}
+        crumb="Users" title="Lay Leaders" addLabel="Add Lay Leader" onAdd={() => setEditing('new')}
         searchOptions={[['name', 'Name'], ['incharge', 'Incharge']]} columnChooser
         rowClass={(r) => (r.active ? '' : 'bg-red-50 text-red-500 dark:bg-red-950/30')}
         columns={[

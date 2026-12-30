@@ -171,7 +171,7 @@ export default function Member() {
   return (
     <>
       <ListPage {...list} columnFilters={list.filters} onColumnFilter={list.setColumnFilter} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize} onSort={list.setSort}
-        title="Family Member" desc="Family Member which helps you to add/ update/ maintain the family" addLabel="Add Family Member" onAdd={() => setEditing('new')}
+        title="Family Member" addLabel="Add Family Member" onAdd={() => setEditing('new')}
         onFilter={() => setShowFilter(true)} filterActive={Object.keys(active).length > 0}
         searchOptions={[['name', 'Name'], ['number', 'Donor Number'], ['phone', 'Phone Number'], ['family', 'Family'], ['incharge', 'Incharge']]}
         columns={[

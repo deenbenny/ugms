@@ -97,7 +97,7 @@ export default function Users() {
   return (
     <>
       <ListPage {...list} columnFilters={list.filters} onColumnFilter={list.setColumnFilter} error={list.error || error} onField={list.setField} onQ={list.setQ} onPage={list.setPage} onSize={list.setSize} onSort={list.setSort}
-        crumb="Users" title="Users" desc="Users page which helps you to add/ update/ delete logins and reset their passwords" addLabel="Add User" onAdd={() => setEditing('new')}
+        crumb="Users" title="Users" addLabel="Add User" onAdd={() => setEditing('new')}
         searchOptions={[['name', 'Name'], ['email', 'Email'], ['incharge', 'Incharge']]} columnChooser
         columns={[
           { key: 'name', label: 'Name' }, { key: 'email', label: 'Email' }, { key: 'incharge', label: 'Incharge' },
