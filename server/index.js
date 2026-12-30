@@ -1,6 +1,7 @@
 import express from 'express'
 import 'express-async-errors' // lets async route handlers throw into the error handler below
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import bcrypt from 'bcryptjs'
@@ -92,6 +93,14 @@ app.post('/api/auth/password', requireAuth, async (req, res) => {
   await db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(next, 12), req.user.sub)
   fails.delete(k)
   res.json({ ok: true })
+})
+
+// Tells open browsers which server start and which built front end is live. They reload themselves when it changes (see startAutoRefresh in src/auth.js).
+const INDEX_HTML = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'index.html')
+app.get('/api/version', (req, res) => {
+  let build = ''
+  try { build = createHash('sha1').update(readFileSync(INDEX_HTML)).digest('hex').slice(0, 10) } catch { /* no build yet */ }
+  res.set('Cache-Control', 'no-store').json({ version: `${BOOT_ID}.${build}` })
 })
 
 app.use('/api', requireAuth, guard, donors, programs, receipts, tasks, imports, master, boxes, reports, dashboard, userAdmin)

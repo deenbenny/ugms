@@ -3,8 +3,9 @@ import ReactDOM from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 import App from './App.jsx'
 import './index.css'
-import { startIdleLogout } from './auth'
+import { startIdleLogout, startAutoRefresh } from './auth'
 startIdleLogout()
+startAutoRefresh()
 ReactDOM.createRoot(document.getElementById('root')).render(<HashRouter><App /></HashRouter>)
 
 // Phone splash screen (markup is in index.html): keep it up for a moment, then fade it out.

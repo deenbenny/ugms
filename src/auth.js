@@ -49,3 +49,26 @@ export async function api(path, opts = {}) {
   if (res.status === 401) { logout(); location.hash = '#/auth/login' }
   return res
 }
+
+// Reloads the page by itself when the server was restarted or a new build was published, so open browsers and phones always run the latest code.
+// (After a restart everyone has to sign in again anyway: see BOOT_ID on the server.)
+export function startAutoRefresh() {
+  let known = null
+  const check = async () => {
+    try {
+      const { version } = await (await fetch('/api/version', { cache: 'no-store' })).json()
+      if (!version) return
+      if (known === null) { known = version; return }
+      if (version !== known) {
+        const at = Number(sessionStorage.getItem('ugms_reloaded') || 0)
+        if (Date.now() - at < 20000) return // just reloaded for this: never loop
+        sessionStorage.setItem('ugms_reloaded', String(Date.now()))
+        location.reload()
+      }
+    } catch { /* server unreachable (restarting): try again later */ }
+  }
+  check()
+  setInterval(check, 30000)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check() })
+  window.addEventListener('online', check)
+}
