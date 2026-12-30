@@ -49,7 +49,7 @@ export const Field = ({ label, required, children, className = '' }) => (
   </div>
 )
 
-export const inputCls = 'w-full border border-slate-200 dark:border-slate-600 dark:bg-slate-900 rounded px-4 py-3 text-sm placeholder:text-slate-400 focus:outline-none focus:border-brand'
+export const inputCls = 'w-full border border-slate-200 dark:border-slate-600 dark:bg-slate-900 rounded px-4 py-3 text-sm placeholder:text-slate-400 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 transition-[border-color,box-shadow] duration-200 ease-out'
 
 export function Select({ value, onChange, options, placeholder, className = '', disabled }) {
   const opts = options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o))
@@ -101,7 +101,7 @@ export function FormFooter({ error, saving, onClose, saveLabel = 'Save' }) {
     <>
       {error && <p role="alert" className="text-sm text-red-600 px-4 pb-3">{error}</p>}
       <div className="flex justify-center gap-2 px-4 py-4 border-t border-slate-200 dark:border-slate-700">
-        <button type="submit" disabled={saving} className="bg-brand hover:bg-brand-dark disabled:opacity-60 text-white text-sm font-semibold rounded px-4 py-2.5">{saving ? 'Saving…' : saveLabel}</button>
+        <button type="submit" disabled={saving} className="bg-brand hover:bg-brand-dark transition duration-200 ease-out active:scale-[0.98] disabled:opacity-60 text-white text-sm font-semibold rounded px-4 py-2.5">{saving ? 'Saving…' : saveLabel}</button>
         <button type="button" onClick={onClose} className="border border-slate-200 dark:border-slate-600 text-sm font-medium rounded px-4 py-2.5">Close</button>
       </div>
     </>

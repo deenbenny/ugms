@@ -2,3 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 body { @apply bg-[#f6ecf6] text-slate-800 dark:bg-slate-900 dark:text-slate-100; }
+
+/* Form motion: error messages fade in (180ms), dropdown lists fade and slide (150ms). Input focus, border colour and submit buttons use Tailwind transitions (200ms) in ui.jsx. */
+@keyframes ugms-fade-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes ugms-drop-in { from { opacity: 0; transform: translateY(-6px) } to { opacity: 1; transform: translateY(0) } }
+[role='alert'] { animation: ugms-fade-in 180ms ease-out; }
+[role='listbox'] { animation: ugms-drop-in 150ms ease-out; }
+@media (prefers-reduced-motion: reduce) { [role='alert'], [role='listbox'] { animation: none; } }
