@@ -9,3 +9,14 @@ body { @apply bg-[#f6ecf6] text-slate-800 dark:bg-slate-900 dark:text-slate-100;
 [role='alert'] { animation: ugms-fade-in 180ms ease-out; }
 [role='listbox'] { animation: ugms-drop-in 150ms ease-out; }
 @media (prefers-reduced-motion: reduce) { [role='alert'], [role='listbox'] { animation: none; } }
+
+/* Live field feedback: an underline that grows from the left while a field has focus (220ms), a red border for a wrong value, and a checkmark that pops in (250ms) for a good one. */
+.ugms-field::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: 0; height: 2px; border-radius: 2px; background: #6a1b61; transform: scaleX(0); transform-origin: left; transition: transform 220ms ease-out; pointer-events: none; }
+.ugms-field:focus-within::after { transform: scaleX(1); }
+.ugms-field[data-state='invalid'] :is(input, select) { border-color: #dc2626; }
+.ugms-field[data-state='invalid']::after { background: #dc2626; }
+.ugms-field[data-state='valid']::after { background: #059669; }
+@keyframes ugms-pop { from { opacity: 0; transform: scale(0.4) } to { opacity: 1; transform: scale(1) } }
+.ugms-tick { animation: ugms-pop 250ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.ugms-msg { animation: ugms-fade-in 180ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .ugms-field::after { transition: none; } .ugms-tick, .ugms-msg { animation: none; } }

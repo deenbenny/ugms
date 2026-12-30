@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { X, Search, ChevronDown, Plus, ListFilter, AlignRight, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react'
+import { X, Check, Search, ChevronDown, Plus, ListFilter, AlignRight, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react'
 
 export function PageHeader({ title, crumb }) {
   return (
@@ -42,12 +42,28 @@ export function Modal({ title, onClose, wide, children }) {
   )
 }
 
-export const Field = ({ label, required, children, className = '' }) => (
-  <div className={`mb-4 ${className}`}>
-    {label && <label className="block text-sm font-medium mb-2">{label}{required && <span className="text-red-500">*</span>}</label>}
-    {children}
-  </div>
-)
+// Live feedback while typing: `valid` is undefined (nothing to say), true (shows a checkmark) or a message (red border and message, shown once the user has left the field).
+export const checks = {
+  mobile: (v) => (!v ? undefined : /^\d{10}$/.test(v) ? true : `Enter all 10 digits (${v.length}/10)`),
+  email: (v) => (!v ? undefined : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? true : 'Enter a valid email address'),
+  pan: (v) => (!v ? undefined : /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(v) ? true : 'Format: ABCDE1234F'),
+  aadhar: (v) => (!v ? undefined : /^\d{12}$/.test(v) ? true : `Enter all 12 digits (${v.length}/12)`),
+  name: (v) => (!v ? undefined : v.trim().length >= 2 ? true : 'Enter at least 2 characters'),
+}
+export function Field({ label, required, children, className = '', valid }) {
+  const [touched, setTouched] = useState(false)
+  const bad = touched && typeof valid === 'string'
+  return (
+    <div className={`mb-4 ${className}`}>
+      {label && <label className="block text-sm font-medium mb-2">{label}{required && <span className="text-red-500">*</span>}</label>}
+      <div className="ugms-field relative" data-state={bad ? 'invalid' : valid === true ? 'valid' : undefined} onBlurCapture={() => setTouched(true)}>
+        {children}
+        {valid === true && <Check size={16} strokeWidth={3} className="ugms-tick absolute right-3 top-3.5 text-emerald-600 pointer-events-none" aria-hidden="true" />}
+      </div>
+      {bad && <p aria-live="polite" className="ugms-msg text-xs text-red-600 mt-1">{valid}</p>}
+    </div>
+  )
+}
 
 export const inputCls = 'w-full border border-slate-200 dark:border-slate-600 dark:bg-slate-900 rounded px-4 py-3 text-sm placeholder:text-slate-400 focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 transition-[border-color,box-shadow] duration-200 ease-out'
 
@@ -67,7 +83,7 @@ export function Select({ value, onChange, options, placeholder, className = '', 
 export function PhoneField({ contact, noMobile, onContact, onNoMobile, noMobileContact = '' }) {
   return (
     <>
-      <Field label="Contact:" required>
+      <Field label="Contact:" required valid={noMobile ? undefined : checks.mobile(contact)}>
         <div className="flex gap-2">
           <input className={`${inputCls} !w-24 shrink-0`} value="+91" readOnly aria-label="Country code" />
           <input className={`${inputCls} disabled:bg-slate-50`} inputMode="numeric" maxLength={10} placeholder="Enter Contact Number" value={noMobile ? noMobileContact : contact} disabled={noMobile}

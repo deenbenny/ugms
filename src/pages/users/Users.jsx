@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Pencil, Trash2, KeyRound } from 'lucide-react'
 import { call } from '../../api'
 import { useList, useLookups, useUserAdmin } from '../../hooks'
-import { ListPage, RoundBtn, Modal, Field, inputCls, Select, FormFooter, fmtDash } from '../../components/ui'
+import { ListPage, RoundBtn, Modal, Field, checks, inputCls, Select, FormFooter, fmtDash } from '../../components/ui'
 
 const randomPassword = () => {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
@@ -38,11 +38,11 @@ function UserForm({ row, onClose, onSaved }) {
     <Modal title={row ? 'Edit User' : 'Add User'} onClose={onClose}>
       <form onSubmit={submit} noValidate>
         <div className="p-4">
-          <Field label="Name:" required><input className={inputCls} placeholder="Enter Name" value={f.name} onChange={(e) => set('name')(e.target.value)} autoFocus /></Field>
-          <Field label="Email:" required><input className={inputCls} type="email" placeholder="Enter Email" value={f.email} onChange={(e) => set('email')(e.target.value)} disabled={!!row} readOnly={!!row} /></Field>
+          <Field label="Name:" required valid={checks.name(f.name)}><input className={inputCls} placeholder="Enter Name" value={f.name} onChange={(e) => set('name')(e.target.value)} autoFocus /></Field>
+          <Field label="Email:" required valid={row ? undefined : checks.email(f.email)}><input className={inputCls} type="email" placeholder="Enter Email" value={f.email} onChange={(e) => set('email')(e.target.value)} disabled={!!row} readOnly={!!row} /></Field>
           {!row && <PasswordField value={f.password} onChange={set('password')} />}
           <Field label="Incharge:"><Select value={f.incharge} onChange={set('incharge')} options={[{ value: '', label: '— None —' }, ...incharges]} placeholder="Select Incharge" /></Field>
-          <Field label="Mobile:"><input className={inputCls} inputMode="numeric" maxLength={10} placeholder="10-digit mobile number" value={f.mobile} onChange={(e) => set('mobile')(e.target.value.replace(/\D/g, ''))} /></Field>
+          <Field label="Mobile:" valid={checks.mobile(f.mobile)}><input className={inputCls} inputMode="numeric" maxLength={10} placeholder="10-digit mobile number" value={f.mobile} onChange={(e) => set('mobile')(e.target.value.replace(/\D/g, ''))} /></Field>
           <Field label="Region:"><Select value={f.region} onChange={set('region')} options={[{ value: '', label: '— None —' }, ...regions]} placeholder="Select Region" /></Field>
         </div>
         <FormFooter error={error} saving={saving} onClose={onClose} />

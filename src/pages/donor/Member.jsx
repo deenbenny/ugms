@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Pencil, Info, Ellipsis, Plus, Trash2 } from 'lucide-react'
 import { call } from '../../api'
 import { useList, useLookups, useCanDelete } from '../../hooks'
-import { ListPage, RoundBtn, Modal, Field, inputCls, Select, PhoneField, CommunicateField, FormFooter, fmtDate } from '../../components/ui'
+import { ListPage, RoundBtn, Modal, Field, checks, inputCls, Select, PhoneField, CommunicateField, FormFooter, fmtDate } from '../../components/ui'
 
 const TODAY = () => new Date().toISOString().slice(0, 10)
 const parseContacts = (v) => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : [] } catch { return [] } }
@@ -61,7 +61,7 @@ function MemberForm({ row, onClose, onSaved }) {
           <Field label="Date of Birth:">{date('dob')}</Field>
           <Field label="Relationship:"><Select value={f.relationship} onChange={set('relationship')} options={relationships} placeholder="Select Relationship" /></Field>
           <div><PhoneField noMobileContact="9620591818" contact={f.contact} noMobile={f.no_mobile} onContact={set('contact')} onNoMobile={set('no_mobile')} /></div>
-          <Field label="Email:">{txt('email', 'Enter Email Address', { type: 'email' })}</Field>
+          <Field label="Email:" valid={checks.email(f.email)}>{txt('email', 'Enter Email Address', { type: 'email' })}</Field>
           <Field label="Donor Magazine:"><MagazinePicker value={f.magazine} options={magazines} onChange={set('magazine')} /></Field>
           <Field label="Donor Nationality:"><Select value={f.nationality} onChange={set('nationality')} options={nationalities} placeholder="Select Nationality" /></Field>
           <Field label="Denomination:"><Select value={f.denomination} onChange={set('denomination')} options={denominations} placeholder="Select Denomination" /></Field>
@@ -71,8 +71,8 @@ function MemberForm({ row, onClose, onSaved }) {
           <Field label="Membership Date:"><input type="date" className={inputCls} value={f.membership_date} onChange={(e) => set('membership_date')(e.target.value)} /></Field>
           <Field label="Membership Status:">{ro(row?.status || 'Active')}</Field>
           <Field label="Donor Number:">{ro(row?.donor_number)}</Field>
-          <Field label="PAN Number:">{txt('pan', 'ENTER PAN NUMBER', { maxLength: 10, onChange: (e) => set('pan')(e.target.value.toUpperCase()) })}</Field>
-          <Field label="Aadhar Number:">{txt('aadhar', 'Enter Aadhar Number', { inputMode: 'numeric', maxLength: 12, onChange: (e) => set('aadhar')(e.target.value.replace(/\D/g, '')) })}</Field>
+          <Field label="PAN Number:" valid={checks.pan(f.pan)}>{txt('pan', 'ENTER PAN NUMBER', { maxLength: 10, onChange: (e) => set('pan')(e.target.value.toUpperCase()) })}</Field>
+          <Field label="Aadhar Number:" valid={checks.aadhar(f.aadhar)}>{txt('aadhar', 'Enter Aadhar Number', { inputMode: 'numeric', maxLength: 12, onChange: (e) => set('aadhar')(e.target.value.replace(/\D/g, '')) })}</Field>
           <Field label="Mission Interest:">{txt('mission_interest', 'Enter Mission Interest')}</Field>
           <Field label="Incharge:" required><Select value={f.incharge} onChange={set('incharge')} options={donationIncharges} placeholder="Select Incharge" /></Field>
           <Field label="Notes:" className="md:col-span-2"><textarea className={inputCls} rows={3} placeholder="Enter Notes" value={f.notes} onChange={(e) => set('notes')(e.target.value)} /></Field>

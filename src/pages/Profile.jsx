@@ -4,7 +4,7 @@ import { call } from '../api'
 import { setToken } from '../auth'
 import { useLookups } from '../hooks'
 import { Card } from '../components/Card'
-import { Spinner, fmtDate, Modal, Field, inputCls, Select, FormFooter } from '../components/ui'
+import { Spinner, fmtDate, Modal, Field, checks, inputCls, Select, FormFooter } from '../components/ui'
 
 const ROLES = { admin: 'Admin', moderator: 'Moderator' }
 const initials = (u) => String(u.name || u.email || '?').split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
@@ -25,8 +25,8 @@ function ProfileForm({ u, onClose, onSaved }) {
     <Modal title="Edit Profile" onClose={onClose} wide>
       <form onSubmit={submit} noValidate>
         <div className="p-4 grid md:grid-cols-2 gap-x-6">
-          <div className="md:col-span-2"><Field label="Name:" required><input className={inputCls} placeholder="Enter your name" value={f.name} onChange={(e) => set('name')(e.target.value)} autoFocus /></Field></div>
-          <Field label="Mobile No."><input className={inputCls} inputMode="numeric" maxLength={10} placeholder="10-digit mobile number" value={f.mobile} onChange={(e) => set('mobile')(e.target.value.replace(/\D/g, ''))} /></Field>
+          <div className="md:col-span-2"><Field label="Name:" required valid={checks.name(f.name)}><input className={inputCls} placeholder="Enter your name" value={f.name} onChange={(e) => set('name')(e.target.value)} autoFocus /></Field></div>
+          <Field label="Mobile No." valid={checks.mobile(f.mobile)}><input className={inputCls} inputMode="numeric" maxLength={10} placeholder="10-digit mobile number" value={f.mobile} onChange={(e) => set('mobile')(e.target.value.replace(/\D/g, ''))} /></Field>
           <Field label="Date of Joining">{date('joining_date')}</Field>
           <Field label="Region"><Select value={f.region} onChange={set('region')} options={regions} placeholder="Select Region" /></Field>
           <Field label="Date of Birth">{date('dob', today)}</Field>

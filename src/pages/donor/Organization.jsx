@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Pencil, Info } from 'lucide-react'
 import { call } from '../../api'
 import { useList, useLookups } from '../../hooks'
-import { ListPage, RoundBtn, Modal, Field, inputCls, Select, PhoneField, FormFooter, fmtDate } from '../../components/ui'
+import { ListPage, RoundBtn, Modal, Field, checks, inputCls, Select, PhoneField, FormFooter, fmtDate } from '../../components/ui'
 
 function OrgForm({ row, onClose, onSaved }) {
   const { scope, regions, incharges, donationIncharges = [], donorTypes } = useLookups()
@@ -21,14 +21,14 @@ function OrgForm({ row, onClose, onSaved }) {
       <form onSubmit={submit} noValidate>
         <div className="p-4 grid md:grid-cols-2 gap-x-6">
           <div>
-            <Field label="Name:" required><input className={inputCls} placeholder="Enter Name" value={f.name} onChange={(e) => set('name')(e.target.value)} autoFocus /></Field>
+            <Field label="Name:" required valid={checks.name(f.name)}><input className={inputCls} placeholder="Enter Name" value={f.name} onChange={(e) => set('name')(e.target.value)} autoFocus /></Field>
             <Field label="Region:" required><Select value={f.region} onChange={set('region')} options={regions} placeholder="Select Region" /></Field>
             <PhoneField contact={f.contact} noMobile={f.no_mobile} onContact={set('contact')} onNoMobile={set('no_mobile')} />
           </div>
           <div>
             <Field label="Incharge:" required>{scope != null ? <input className={inputCls} value={scope} disabled readOnly /> : <Select value={f.incharge} onChange={set('incharge')} options={donationIncharges} placeholder="Select Incharge" />}</Field>
             <Field label="Donor Type:" required><Select value={f.donor_type} onChange={set('donor_type')} options={donorTypes} placeholder="Select Donor Type" /></Field>
-            <Field label="PAN Number:"><input className={inputCls} placeholder="Enter PAN Number" maxLength={10} value={f.pan} onChange={(e) => set('pan')(e.target.value.toUpperCase())} /></Field>
+            <Field label="PAN Number:" valid={checks.pan(f.pan)}><input className={inputCls} placeholder="Enter PAN Number" maxLength={10} value={f.pan} onChange={(e) => set('pan')(e.target.value.toUpperCase())} /></Field>
           </div>
         </div>
         <FormFooter error={error} saving={saving} onClose={onClose} />
