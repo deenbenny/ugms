@@ -101,7 +101,7 @@ export default function DonationForm() {
               className="w-11 h-[46px] rounded flex items-center justify-center bg-indigo-50 text-brand hover:bg-brand hover:text-white disabled:opacity-40 disabled:hover:bg-indigo-50 disabled:hover:text-brand disabled:cursor-not-allowed transition duration-200"><Check size={18} /></button>
           </div>
         </div>
-        {amountInWords(entry.amount) && <p className="text-sm text-brand font-medium -mt-1 mb-5">{amountInWords(entry.amount)}</p>}
+        {amountInWords(entry.amount) && <p className="text-sm text-brand font-medium text-right -mt-1 mb-5">{amountInWords(entry.amount)}</p>}
 
         <div className="grid md:grid-cols-2 gap-x-6 border-t border-slate-200 dark:border-slate-700 pt-6">
           <Field label="Payment Type:" required><Select value={f.payment_type} onChange={set('payment_type')} options={paymentTypes || []} placeholder="Select Payment Type" /></Field>
