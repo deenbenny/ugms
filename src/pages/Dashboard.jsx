@@ -23,12 +23,15 @@ function Alerts() {
   )
 }
 
+const thisMonth = () => new Date().toISOString().slice(0, 7)
+// The current month when it falls inside the chosen financial year (April to March), else the whole year.
+const defaultMonth = (fy) => { const y = Number(String(fy).slice(0, 4)), m = thisMonth(); return m >= `${y}-04` && m <= `${y + 1}-03` ? m : '' }
 const nameOf = () => { const u = getUser(); return u?.name || (u?.email || '').split('@')[0] || 'User' }
 
 export default function Dashboard() {
   const userAdmin = useUserAdmin()
   const [fy, setFy] = useState('')
-  const [month, setMonth] = useState('') // '' = the whole financial year, else YYYY-MM
+  const [month, setMonth] = useState(thisMonth()) // starts on the current month; '' = the whole financial year, else YYYY-MM
   const [d, setD] = useState(null)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -48,7 +51,7 @@ export default function Dashboard() {
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <label className="flex items-center gap-3 text-sm">Select Fiscal Year
-            <select value={fy} onChange={(e) => { setMonth(''); setFy(e.target.value) }} className="border border-brand text-brand rounded px-3 py-2 bg-transparent">
+            <select value={fy} onChange={(e) => { setMonth(defaultMonth(e.target.value)); setFy(e.target.value) }} className="border border-brand text-brand rounded px-3 py-2 bg-transparent">
               {(d?.fiscal_years || [fy]).filter(Boolean).map((y) => <option key={y}>{y}</option>)}
             </select>
           </label>
@@ -64,9 +67,8 @@ export default function Dashboard() {
       {userAdmin && <Alerts />}
       {!d ? (error ? null : <Spinner />) : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            {[['This Month', d.summary.month_amount, `${d.summary.month_label} · ${d.summary.month_count} donation${d.summary.month_count === 1 ? '' : 's'}`, 'from-[#3d0f38] to-[#6a1b61]'],
-              [d.month ? 'Collected' : 'Total Collected', d.summary.collected, d.month ? new Date(`${d.month}-01T00:00:00Z`).toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : `Financial year ${d.fy}`, 'from-[#6a1b61] to-[#8e3a94]'],
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+            {[[d.month ? 'Collected' : 'Total Collected', d.summary.collected, d.month ? `${new Date(`${d.month}-01T00:00:00Z`).toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })} · ${d.summary.count} donation${d.summary.count === 1 ? '' : 's'}` : `Financial year ${d.fy}`, 'from-[#6a1b61] to-[#8e3a94]'],
               ['Deposited', d.summary.deposited, 'Approved deposits', 'from-[#047857] to-[#10b981]'],
               ['Balance', d.summary.balance, 'Collected but not yet deposited', 'from-[#b45309] to-[#f59e0b]']].map(([label, amount, note, tone]) => (
               <div key={label} className={`rounded shadow-sm text-white p-4 md:p-5 bg-gradient-to-br ${tone}`}>

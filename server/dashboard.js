@@ -44,11 +44,8 @@ r.get('/dashboard', async (req, res) => {
       SUM(CASE WHEN EXISTS (SELECT 1 FROM deposit_items i JOIN deposits dp ON dp.id=i.deposit_id WHERE i.donation_id=d.id AND dp.status='Approved') THEN d.amount_paise ELSE 0 END) AS deposited
     FROM donations d WHERE ${base} GROUP BY d.payment_type ORDER BY collected DESC`).all(...A)).map((x) => ({ ...x, balance: x.collected - x.deposited }))
 
-  // Summary tiles: this calendar month (approved donations) and the year's totals from the payment table above.
-  const t0 = new Date(), ms = new Date(Date.UTC(t0.getUTCFullYear(), t0.getUTCMonth(), 1)), me = new Date(Date.UTC(t0.getUTCFullYear(), t0.getUTCMonth() + 1, 0))
-  const mon = await db.prepare(`SELECT COALESCE(SUM(d.amount_paise),0) AS amount, COUNT(*) AS count FROM donations d WHERE d.status='Approved' AND d.donation_date BETWEEN ? AND ?${sc ? ' AND d.incharge=?' : ''}`)
-    .get(ms.toISOString().slice(0, 10), me.toISOString().slice(0, 10), ...(sc ? [req.scope || '(none)'] : []))
-  const summary = { month_label: t0.toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }), month_amount: asRupees(mon.amount), month_count: mon.count,
+  // Summary tiles: the period's collected / deposited / balance, from the payment table above.
+  const summary = { count: pay.length ? Number((await db.prepare(`SELECT COUNT(*) c FROM donations d WHERE ${base}`).get(...A)).c) : 0,
     collected: asRupees(pay.reduce((n, x) => n + x.collected, 0)), deposited: asRupees(pay.reduce((n, x) => n + x.deposited, 0)), balance: asRupees(pay.reduce((n, x) => n + x.balance, 0)) }
 
   // Donors in this year: "repeated" gave 2+ times, "recent" gave once.
