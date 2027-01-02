@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { logout, getUser } from '../auth'
+import GlobalSearch from './GlobalSearch'
 import { Moon, Sun, Maximize, Settings, PlayCircle, Menu } from 'lucide-react'
 
 export default function Topbar({ dark, setDark, onMenu, onCollapse, collapsed }) {
@@ -25,6 +26,7 @@ export default function Topbar({ dark, setDark, onMenu, onCollapse, collapsed })
       <button onClick={onCollapse} aria-label={collapsed ? 'Show sidebar' : 'Hide sidebar'} title={collapsed ? 'Show sidebar' : 'Hide sidebar'} className="hidden md:block text-pink-200 hover:text-white"><PlayCircle size={20} className={`transition ${collapsed ? '' : 'rotate-180'}`} /></button>
       <h1 className="hidden sm:block absolute inset-x-0 mx-auto w-fit max-w-[45%] truncate pointer-events-none text-base md:text-lg font-semibold text-white">United Gospel Missionary Society</h1>
       <div className="flex items-center gap-3 md:gap-5 text-pink-100">
+        <GlobalSearch />
         <button onClick={() => setDark(!dark)} aria-label="Toggle theme">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
         <button onClick={fullscreen} aria-label="Fullscreen" className="hidden md:block"><Maximize size={18} /></button>
         <div className="relative" ref={ubox}>

@@ -22,6 +22,7 @@ import boxes from './boxes.js'
 import reports from './reports.js'
 import dashboard from './dashboard.js'
 import userAdmin from './useradmin.js'
+import search from './search.js'
 import adminTools, { auditMiddleware, audit, startAutoBackup } from './admin.js'
 
 const app = express()
@@ -107,7 +108,7 @@ app.get('/api/version', (req, res) => {
   res.set('Cache-Control', 'no-store').json({ version: `${BOOT_ID}.${build}` })
 })
 
-app.use('/api', requireAuth, guard, auditMiddleware, donors, programs, receipts, tasks, imports, master, boxes, reports, dashboard, userAdmin, adminTools)
+app.use('/api', requireAuth, guard, auditMiddleware, donors, programs, receipts, tasks, imports, master, boxes, reports, dashboard, search, userAdmin, adminTools)
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }))
 // Serve the built app (npm run build) so the whole thing runs on one port, e.g. behind a tunnel.
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist')

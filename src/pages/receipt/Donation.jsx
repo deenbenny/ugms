@@ -61,10 +61,12 @@ export const StatusPill = ({ status }) => (
   <span className={`text-xs font-semibold rounded px-2 py-1 ${status === 'Approved' ? 'bg-emerald-50 text-emerald-600' : status === 'Rejected' ? 'bg-red-50 text-red-600' : status === 'Disabled' ? 'bg-slate-100 text-slate-500' : 'bg-amber-50 text-amber-600'}`}>{status}</span>
 )
 
-function ShareBar({ d, setErr }) {
+export function ShareBar({ d, setErr }) {
   const [busy, setBusy] = useState(false)
   const name = `Receipt-${d.receipt_number}.jpg`
   const text = `UGMS receipt ${d.receipt_number} – ${inr(d.amount)} received from ${d.received_from || d.donor_name} on ${fmtDash(d.donation_date)}. Thank you for your support!`
+  const digits = String(d.donor_contact || '').replace(/\D/g, '')
+  const wa = digits.length === 10 ? `91${digits}` : digits.length >= 11 && digits.length <= 15 ? digits : '' // the donor's own chat when the number is known
   const run = (fn) => async () => {
     setErr(''); setBusy(true)
     try { await fn(new File([await receiptBlob(d)], name, { type: 'image/jpeg' })) } catch (e) { if (e.name !== 'AbortError') setErr(e.message) } finally { setBusy(false) }
@@ -81,7 +83,7 @@ function ShareBar({ d, setErr }) {
     <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-700">
       <p className="text-slate-500 mb-2">Share receipt</p>
       <div className="flex flex-wrap gap-2">
-        <button disabled={busy} className={`${btn} text-emerald-600`} onClick={send(`https://wa.me/?text=${encodeURIComponent(text)}`)}><Share2 size={15} />WhatsApp</button>
+        <button disabled={busy} className={`${btn} text-emerald-600`} onClick={send(`https://wa.me/${wa}?text=${encodeURIComponent(text)}`)}><Share2 size={15} />WhatsApp</button>
         <button disabled={busy} className={`${btn} text-brand`} onClick={send(`mailto:?subject=${encodeURIComponent('UGMS Receipt ' + d.receipt_number)}&body=${encodeURIComponent(text)}`)}><Mail size={15} />Email</button>
         <button disabled={busy} className={btn} onClick={run(async (f) => save(f))}><Download size={15} />Download</button>
       </div>

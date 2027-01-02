@@ -9,11 +9,12 @@ const kb = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(
 export default function Backup() {
   const allowed = useUserAdmin()
   const [rows, setRows] = useState(null)
+  const [offsite, setOffsite] = useState(null)
   const [error, setError] = useState('')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const file = useRef(null)
-  const load = useCallback(() => call('/api/admin/backups').then((d) => setRows(d.rows)).catch((e) => setError(e.message)), [])
+  const load = useCallback(() => call('/api/admin/backups').then((d) => { setRows(d.rows); setOffsite(d.offsite) }).catch((e) => setError(e.message)), [])
   useEffect(() => { load() }, [load])
   const run = async (fn, done) => {
     setError(''); setMsg(''); setBusy(true)
@@ -36,6 +37,15 @@ export default function Backup() {
             const f = e.target.files?.[0]; e.target.value = ''
             if (f && restoreAsk(`the file ${f.name}`)) run(async () => { const r = await postFile('/api/admin/restore?confirm=RESTORE', f); if (!r.ok) throw new Error(r.data.error || 'Restore failed.'); return r.data }, restoreResult)
           }} />
+        </div>
+        <div className="text-sm border border-slate-200 dark:border-slate-700 rounded p-3 mb-4 font-rows">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-medium">Copy outside the server (email)</p>
+            {offsite?.configured && <button disabled={busy} onClick={() => run(() => call('/api/admin/backups/email', 'POST'), (r) => `Emailed ${r.name} to ${r.to.join(', ')}`)} className="border border-slate-200 dark:border-slate-600 font-medium rounded px-3 py-1.5 disabled:opacity-60">Email Latest Backup Now</button>}
+          </div>
+          {!offsite ? null : !offsite.configured
+            ? <p className="text-slate-500 mt-1">Not set up. Ask your developer to add <code>UGMS_BACKUP_EMAIL_TO</code> and the <code>SMTP_*</code> settings on the server; every daily backup will then be emailed to you.</p>
+            : <p className="mt-1 text-slate-600 dark:text-slate-300">Each daily backup is emailed to <b>{offsite.to.join(', ')}</b>. {offsite.last ? (offsite.last.ok ? <span className="text-emerald-600">Last sent {offsite.last.at} UTC.</span> : <span className="text-red-600">Last attempt failed ({offsite.last.at} UTC): {offsite.last.error}</span>) : 'Nothing sent yet.'}</p>}
         </div>
         <p className="text-sm text-slate-600 dark:text-slate-300 mb-4">A backup is made automatically every day and the last 14 are kept. Backups are stored on the server, so also download one now and then and keep it somewhere safe.</p>
         {error && <p role="alert" className="text-sm text-red-600 mb-3">{error}</p>}

@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import express from 'express'
+import nodemailer from 'nodemailer'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync, readFileSync, unlinkSync } from 'node:fs'
 import path from 'node:path'
@@ -251,16 +252,48 @@ const listBackups = () => (existsSync(BACKUP_DIR) ? readdirSync(BACKUP_DIR) : []
 const prune = () => { // keep the newest 14 automatic backups and 30 manual ones
   for (const [kind, keep] of [['auto', 14], ['manual', 30], ['prerestore', 5]]) for (const b of listBackups().filter((x) => x.kind === kind).slice(keep)) try { unlinkSync(path.join(BACKUP_DIR, b.name)) } catch { /* already gone */ }
 }
-// One automatic backup per day: checked at start and every hour.
+/* Off-server copy: each daily backup is also emailed, so losing the server does not lose the data.
+   Set UGMS_BACKUP_EMAIL_TO (comma separated) plus SMTP_HOST, SMTP_PORT (587), SMTP_USER, SMTP_PASS and optionally SMTP_FROM. */
+const OFFSITE_STATE = path.join(BACKUP_DIR, 'offsite.json')
+const offsiteTo = () => String(process.env.UGMS_BACKUP_EMAIL_TO || '').split(',').map((x) => x.trim()).filter(Boolean)
+const offsiteReady = () => !!(offsiteTo().length && process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)
+const offsiteLast = () => { try { return JSON.parse(readFileSync(OFFSITE_STATE, 'utf8')) } catch { return null } }
+const MAX_MAIL = 20 * 1024 * 1024
+async function sendOffsite(name) {
+  const file = path.join(BACKUP_DIR, name)
+  const record = (x) => { mkdirSync(BACKUP_DIR, { recursive: true }); writeFileSync(OFFSITE_STATE, JSON.stringify({ at: now(), name, to: offsiteTo(), ...x })) }
+  try {
+    if (!offsiteReady()) throw new Error('Email backup is not set up on the server.')
+    if (statSync(file).size > MAX_MAIL) throw new Error('The backup is larger than 20 MB, too big to email.')
+    const port = Number(process.env.SMTP_PORT) || 587
+    const mail = nodemailer.createTransport({ host: process.env.SMTP_HOST, port, secure: port === 465, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } })
+    await mail.sendMail({ from: process.env.SMTP_FROM || process.env.SMTP_USER, to: offsiteTo(), subject: `UGMS backup ${name}`, text: `Automatic UGMS data backup, ${name}.\n\nKeep this email private: it holds all donor and donation data. Restore it from Admin > Backup & Restore > Restore From a File.`, attachments: [{ filename: name, path: file }] })
+    record({ ok: true }); return { ok: true }
+  } catch (e) { record({ ok: false, error: String(e.message).slice(0, 300) }); throw e }
+}
+const newest = (kinds) => listBackups().find((b) => kinds.includes(b.kind))
+
+// One automatic backup per day: checked at start and every hour. A daily email that failed is retried on the next check.
 export function startAutoBackup() {
   const tick = async () => {
     try {
       if (!listBackups().some((b) => b.kind === 'auto' && b.created.slice(0, 10) === ymd())) { await writeBackup('auto'); prune() }
     } catch (e) { console.error('Automatic backup failed:', e.message) }
+    try {
+      const today = newest(['auto'])
+      const last = offsiteLast()
+      if (offsiteReady() && today && today.created.slice(0, 10) === ymd() && !(last?.ok && last.name === today.name)) await sendOffsite(today.name)
+    } catch (e) { console.error('Emailing the backup failed:', e.message) }
   }
   setTimeout(tick, 15000); setInterval(tick, 3600000).unref()
 }
-r.get('/admin/backups', (req, res) => res.json({ rows: listBackups() }))
+r.get('/admin/backups', (req, res) => res.json({ rows: listBackups(), offsite: { configured: offsiteReady(), to: offsiteTo(), last: offsiteLast() } }))
+r.post('/admin/backups/email', async (req, res) => { // emails the newest backup now
+  if (!offsiteReady()) return bad(res, 'Email backup is not set up on the server yet (UGMS_BACKUP_EMAIL_TO and SMTP_* settings).', 409)
+  const b = newest(['auto', 'manual']); if (!b) return bad(res, 'Make a backup first.', 409)
+  try { await sendOffsite(b.name) } catch (e) { return bad(res, `Could not send the email: ${e.message}`, 502) }
+  res.json({ name: b.name, to: offsiteTo() })
+})
 r.post('/admin/backups', async (req, res) => { const name = await writeBackup('manual'); prune(); res.status(201).json({ name }) })
 r.get('/admin/backups/:name', (req, res) => {
   if (!NAME.test(req.params.name) || !existsSync(path.join(BACKUP_DIR, req.params.name))) return bad(res, 'Backup not found.', 404)

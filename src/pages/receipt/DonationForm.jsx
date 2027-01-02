@@ -3,7 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { Check, Trash2 } from 'lucide-react'
 import { call } from '../../api'
 import { useLookups } from '../../hooks'
-import { Field, inputCls, Select, Spinner } from '../../components/ui'
+import { Field, inputCls, Select, Spinner, Modal } from '../../components/ui'
+import { ShareBar } from './Donation'
 import { PageCard, SearchSelect, FileField } from '../../components/ui2'
 
 const todayIso = () => new Date().toISOString().slice(0, 10)
@@ -17,6 +18,8 @@ export default function DonationForm() {
   const [subs, setSubs] = useState([])
   const [loading, setLoading] = useState(!!id)
   const [f, setF] = useState({ source: 'Member', donor: null, donation_date: todayIso(), incharge: '', payment_type: '', receipt_number: '', auto_receipt: false, collection_box: false, collection_box_no: '', reference_no: '', cheque_date: '', scan_file: '', notes: '' })
+  const [sent, setSent] = useState(null) // the donation just saved, shown with the share buttons
+  const [shareErr, setShareErr] = useState('')
   const [lines, setLines] = useState([]) // the allocations added with the tick button
   const [entry, setEntry] = useState(emptyLine()) // the row being filled in
   const [error, setError] = useState('')
@@ -59,8 +62,12 @@ export default function DonationForm() {
     if (!lines.length) return setError('Add at least one program allocation: choose a program and sub program, enter the amount and click the tick button.')
     setSaving(true)
     const body = { ...f, donor_id: f.donor?.id, lines: lines.map((l) => ({ sub_program_id: l.sub_program_id, amount: l.amount })) }
-    try { await (id ? call(`/api/donations/${id}`, 'PUT', body) : call('/api/donations', 'POST', body)); nav('/receipt/donation') }
-    catch (err) { setError(err.message); setSaving(false) }
+    try {
+      if (id) { await call(`/api/donations/${id}`, 'PUT', body); nav('/receipt/donation'); return }
+      const made = await call('/api/donations', 'POST', body)
+      setSent(await call(`/api/donations/${made.id}`)) // offer to send the receipt straight away
+      setSaving(false)
+    } catch (err) { setError(err.message); setSaving(false) }
   }
   if (loading) return <PageCard title="Edit Donation" backTo="/receipt/donation"><Spinner /></PageCard>
 
@@ -139,6 +146,18 @@ export default function DonationForm() {
           <button type="button" onClick={() => nav('/receipt/donation')} className="border border-slate-200 dark:border-slate-600 text-sm font-medium rounded px-5 py-2.5">Close</button>
         </div>
       </form>
+      {sent && (
+        <Modal title="Donation saved" onClose={() => nav('/receipt/donation')}>
+          <div className="p-4 text-sm">
+            <p>Receipt <b>{sent.receipt_number}</b> for <b>₹{Number(sent.amount).toLocaleString('en-IN')}</b> from <b>{sent.donor_name}</b> is saved.</p>
+            {shareErr && <p role="alert" className="text-red-600 mt-2">{shareErr}</p>}
+            <ShareBar d={sent} setErr={setShareErr} />
+            <div className="flex justify-end gap-3 mt-5">
+              <button type="button" onClick={() => nav('/receipt/donation')} className="bg-brand hover:bg-brand-dark text-white text-sm font-semibold rounded px-5 py-2.5">Done</button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </PageCard>
   )
 }

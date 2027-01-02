@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { call } from './api'
 
 // Paged, searchable list backed by GET {path}?q=&field=&page=&size=&...extra
 export function useList(path, defaultField, extra = {}) {
-  const [field, setField] = useState(defaultField)
-  const [q, setQ] = useState('')
-  const [dq, setDq] = useState('')
+  const [sp] = useSearchParams() // the top-bar search opens a list with ?field=&q= already filled in
+  const [field, setField] = useState(sp.get('field') || defaultField)
+  const [q, setQ] = useState(sp.get('q') || '')
+  const [dq, setDq] = useState(sp.get('q') || '')
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(10)
   const [filters, setFilters] = useState({}) // per-column filters, sent as f_<column>
@@ -16,6 +18,7 @@ export function useList(path, defaultField, extra = {}) {
   const [tick, setTick] = useState(0)
   const extraKey = JSON.stringify(extra)
 
+  useEffect(() => { if (sp.get('q') !== null) { setField(sp.get('field') || defaultField); setQ(sp.get('q')); setDq(sp.get('q')); setPage(1) } }, [sp]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = setTimeout(() => { setDq(q); setPage(1) }, 300); return () => clearTimeout(t) }, [q])
   useEffect(() => { const t = setTimeout(() => { setDfilters(filters); setPage(1) }, 300); return () => clearTimeout(t) }, [filters])
 
