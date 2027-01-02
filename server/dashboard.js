@@ -20,8 +20,16 @@ const rupees = (rows, keys) => rows.map((x) => { const o = { ...x }; keys.forEac
 const nextDays = (n) => Array.from({ length: n }, (_, i) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + i); return d.toISOString().slice(5, 10) })
 
 r.get('/dashboard', async (req, res) => {
-  const fy = str(req.query.fy) || currentFy(), rg = fyRange(fy)
-  if (!rg) return bad(res, 'Invalid fiscal year.')
+  const fy = str(req.query.fy) || currentFy(), fyRg = fyRange(fy)
+  if (!fyRg) return bad(res, 'Invalid fiscal year.')
+  // Optional month (YYYY-MM) inside the year: every figure on the dashboard then covers just that month.
+  let rg = fyRg, month = str(req.query.month)
+  if (month) {
+    const mm = /^(\d{4})-(\d{2})$/.exec(month)
+    const first = mm && `${month}-01`
+    if (!first || first < fyRg.from || first > fyRg.to || Number(mm[2]) < 1 || Number(mm[2]) > 12) return bad(res, 'Choose a month inside the financial year.')
+    rg = { from: first, to: new Date(Date.UTC(Number(mm[1]), Number(mm[2]), 0)).toISOString().slice(0, 10) }
+  }
   const A = [rg.from, rg.to], sc = req.scope != null // scoped logins: only their own incharge's figures
   if (sc) A.push(req.scope || '(none)')
   const base = "d.status='Approved' AND d.donation_date BETWEEN ? AND ?" + (sc ? ' AND d.incharge=?' : '')
@@ -68,7 +76,7 @@ r.get('/dashboard', async (req, res) => {
       damaged: await c("SELECT COUNT(*) c FROM collection_boxes WHERE incharge=? AND status='Damaged'", ic),
       available: await c("SELECT COUNT(*) c FROM collection_boxes WHERE incharge=? AND status='Available'", ic) }
   }))
-  res.json({ fy, fiscal_years: [...new Set([...FISCAL_YEARS, currentFy(), ...(await db.prepare("SELECT DISTINCT substr(donation_date,1,7) ym FROM donations").all()).map((x) => { const [y, m] = x.ym.split('-').map(Number); const s = m >= 4 ? y : y - 1; return `${s}-${String((s + 1) % 100).padStart(2, '0')}` })])].sort().reverse(),
+  res.json({ fy, month, fiscal_years: [...new Set([...FISCAL_YEARS, currentFy(), ...(await db.prepare("SELECT DISTINCT substr(donation_date,1,7) ym FROM donations").all()).map((x) => { const [y, m] = x.ym.split('-').map(Number); const s = m >= 4 ? y : y - 1; return `${s}-${String((s + 1) % 100).padStart(2, '0')}` })])].sort().reverse(),
     by_incharge: await Promise.all((await group("CASE WHEN d.lay_leader <> '' THEN d.incharge || '_LL_' || d.lay_leader ELSE d.incharge END")).map(async (x) => {
       const [ic, ...rest] = String(x.name).split('_LL_'); if (!rest.length) return x
       const ll = rest.join('_LL_') // a lay leader shows as "Title Name (Lay Leader)"

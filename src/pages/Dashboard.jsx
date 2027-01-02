@@ -28,14 +28,15 @@ const nameOf = () => { const u = getUser(); return u?.name || (u?.email || '').s
 export default function Dashboard() {
   const userAdmin = useUserAdmin()
   const [fy, setFy] = useState('')
+  const [month, setMonth] = useState('') // '' = the whole financial year, else YYYY-MM
   const [d, setD] = useState(null)
   const [error, setError] = useState('')
   useEffect(() => {
     let dead = false
     setError('')
-    call(`/api/dashboard${fy ? `?fy=${fy}` : ''}`).then((x) => { if (!dead) { setD(x); if (!fy) setFy(x.fy) } }).catch((e) => !dead && setError(e.message))
+    call(`/api/dashboard${fy ? `?fy=${fy}${month ? `&month=${month}` : ''}` : ''}`).then((x) => { if (!dead) { setD(x); if (!fy) setFy(x.fy) } }).catch((e) => !dead && setError(e.message))
     return () => { dead = true }
-  }, [fy])
+  }, [fy, month])
   const people = (rows) => rows.map((r) => [r.name, r.donor_number, fmtDate(r.date), r.contact || '-', r.incharge])
   const pcols = ['Name', 'Donor No', 'Date', 'Contact', 'Incharge']
   return (
@@ -45,11 +46,19 @@ export default function Dashboard() {
           <p className="text-lg">Hello, {nameOf()}!</p>
           <h1 className="text-3xl font-semibold">Welcome to UGMS</h1>
         </div>
-        <label className="flex items-center gap-3 text-sm">Select Fiscal Year
-          <select value={fy} onChange={(e) => setFy(e.target.value)} className="border border-brand text-brand rounded px-3 py-2 bg-transparent">
-            {(d?.fiscal_years || [fy]).filter(Boolean).map((y) => <option key={y}>{y}</option>)}
-          </select>
-        </label>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <label className="flex items-center gap-3 text-sm">Select Fiscal Year
+            <select value={fy} onChange={(e) => { setMonth(''); setFy(e.target.value) }} className="border border-brand text-brand rounded px-3 py-2 bg-transparent">
+              {(d?.fiscal_years || [fy]).filter(Boolean).map((y) => <option key={y}>{y}</option>)}
+            </select>
+          </label>
+          <label className="flex items-center gap-3 text-sm">Month
+            <select value={month} onChange={(e) => setMonth(e.target.value)} className="border border-brand text-brand rounded px-3 py-2 bg-transparent">
+              <option value="">Whole year</option>
+              {fy && Array.from({ length: 12 }, (_, i) => { const y0 = Number(fy.slice(0, 4)), m = ((i + 3) % 12) + 1, y = m >= 4 ? y0 : y0 + 1; return [`${y}-${String(m).padStart(2, '0')}`, new Date(Date.UTC(y, m - 1, 1)).toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })] }).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+        </div>
       </div>
       {error && <p role="alert" className="text-sm text-red-600 mb-4">{error}</p>}
       {userAdmin && <Alerts />}
@@ -57,7 +66,7 @@ export default function Dashboard() {
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             {[['This Month', d.summary.month_amount, `${d.summary.month_label} · ${d.summary.month_count} donation${d.summary.month_count === 1 ? '' : 's'}`, 'from-[#3d0f38] to-[#6a1b61]'],
-              ['Total Collected', d.summary.collected, `Financial year ${d.fy}`, 'from-[#6a1b61] to-[#8e3a94]'],
+              [d.month ? 'Collected' : 'Total Collected', d.summary.collected, d.month ? new Date(`${d.month}-01T00:00:00Z`).toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : `Financial year ${d.fy}`, 'from-[#6a1b61] to-[#8e3a94]'],
               ['Deposited', d.summary.deposited, 'Approved deposits', 'from-[#047857] to-[#10b981]'],
               ['Balance', d.summary.balance, 'Collected but not yet deposited', 'from-[#b45309] to-[#f59e0b]']].map(([label, amount, note, tone]) => (
               <div key={label} className={`rounded shadow-sm text-white p-4 md:p-5 bg-gradient-to-br ${tone}`}>
@@ -67,10 +76,10 @@ export default function Dashboard() {
               </div>
             ))}
           </div>
-          <Card title="Donation based on User - In This Financial Year">{d.by_incharge.length ? <Bars rows={d.by_incharge} /> : <Empty>No data available.</Empty>}</Card>
-          <Card title="Donation based on Region - In This Financial Year">{d.by_region.length ? <Bars rows={d.by_region} /> : <Empty>No data available.</Empty>}</Card>
-          <Card title="Donation based on Program - In This Financial Year">{d.by_program?.length ? <Bars rows={d.by_program} /> : <Empty>No data available.</Empty>}</Card>
-          <Card title="Donation based on Payment Type - In This Financial Year">
+          <Card title={`Donation based on User - ${month ? "In This Month" : "In This Financial Year"}`}>{d.by_incharge.length ? <Bars rows={d.by_incharge} /> : <Empty>No data available.</Empty>}</Card>
+          <Card title={`Donation based on Region - ${month ? "In This Month" : "In This Financial Year"}`}>{d.by_region.length ? <Bars rows={d.by_region} /> : <Empty>No data available.</Empty>}</Card>
+          <Card title={`Donation based on Program - ${month ? "In This Month" : "In This Financial Year"}`}>{d.by_program?.length ? <Bars rows={d.by_program} /> : <Empty>No data available.</Empty>}</Card>
+          <Card title={`Donation based on Payment Type - ${month ? "In This Month" : "In This Financial Year"}`}>
             <Table columns={['Payment Type', 'Collected (INR)', 'Deposited (INR)', 'Balance (INR)']}
               rows={[...d.by_payment.map((p) => [p.payment_type, inr(p.collected), inr(p.deposited), inr(p.balance)]),
                 ['Total', inr(d.by_payment.reduce((s, p) => s + p.collected, 0)), inr(d.by_payment.reduce((s, p) => s + p.deposited, 0)), inr(d.by_payment.reduce((s, p) => s + p.balance, 0))]]} />
