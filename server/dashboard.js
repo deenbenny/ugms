@@ -36,6 +36,13 @@ r.get('/dashboard', async (req, res) => {
       SUM(CASE WHEN EXISTS (SELECT 1 FROM deposit_items i JOIN deposits dp ON dp.id=i.deposit_id WHERE i.donation_id=d.id AND dp.status='Approved') THEN d.amount_paise ELSE 0 END) AS deposited
     FROM donations d WHERE ${base} GROUP BY d.payment_type ORDER BY collected DESC`).all(...A)).map((x) => ({ ...x, balance: x.collected - x.deposited }))
 
+  // Summary tiles: this calendar month (approved donations) and the year's totals from the payment table above.
+  const t0 = new Date(), ms = new Date(Date.UTC(t0.getUTCFullYear(), t0.getUTCMonth(), 1)), me = new Date(Date.UTC(t0.getUTCFullYear(), t0.getUTCMonth() + 1, 0))
+  const mon = await db.prepare(`SELECT COALESCE(SUM(d.amount_paise),0) AS amount, COUNT(*) AS count FROM donations d WHERE d.status='Approved' AND d.donation_date BETWEEN ? AND ?${sc ? ' AND d.incharge=?' : ''}`)
+    .get(ms.toISOString().slice(0, 10), me.toISOString().slice(0, 10), ...(sc ? [req.scope || '(none)'] : []))
+  const summary = { month_label: t0.toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }), month_amount: asRupees(mon.amount), month_count: mon.count,
+    collected: asRupees(pay.reduce((n, x) => n + x.collected, 0)), deposited: asRupees(pay.reduce((n, x) => n + x.deposited, 0)), balance: asRupees(pay.reduce((n, x) => n + x.balance, 0)) }
+
   // Donors in this year: "repeated" gave 2+ times, "recent" gave once.
   const per = await db.prepare(`SELECT COALESCE('m'||d.member_id, 'o'||d.organization_id) AS k, COUNT(*) AS n, SUM(d.amount_paise) AS amt FROM donations d WHERE ${base} GROUP BY k`).all(...A)
   const sum = (f) => per.filter(f).reduce((s, x) => ({ amount: s.amount + x.amt, count: s.count + 1 }), { amount: 0, count: 0 })
@@ -66,7 +73,7 @@ r.get('/dashboard', async (req, res) => {
       const [ic, ...rest] = String(x.name).split('_LL_'); if (!rest.length) return x
       const ll = rest.join('_LL_') // a lay leader shows as "Title Name (Lay Leader)"
       return { ...x, label: `${[(await db.prepare('SELECT title FROM lay_leaders WHERE incharge=? AND name=?').get(ic, ll))?.title, ll].filter(Boolean).join(' ')} (Lay Leader)` }
-    })), by_region: await group('COALESCE(f.region, o.region)'), by_program: byProgram, by_payment: rupees(pay, ['collected', 'deposited', 'balance']), donors,
+    })), by_region: await group('COALESCE(f.region, o.region)'), by_program: byProgram, by_payment: rupees(pay, ['collected', 'deposited', 'balance']), summary, donors,
     birthdays: await upcoming('dob'), anniversaries: await upcoming('wedding_date'), boxes_today: boxesToday, box_mgmt: mgmt, box_enabled: BOX_ENABLED })
 })
 

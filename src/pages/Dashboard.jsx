@@ -55,6 +55,18 @@ export default function Dashboard() {
       {userAdmin && <Alerts />}
       {!d ? (error ? null : <Spinner />) : (
         <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            {[['This Month', d.summary.month_amount, `${d.summary.month_label} · ${d.summary.month_count} donation${d.summary.month_count === 1 ? '' : 's'}`, 'from-[#3d0f38] to-[#6a1b61]'],
+              ['Total Collected', d.summary.collected, `Financial year ${d.fy}`, 'from-[#6a1b61] to-[#8e3a94]'],
+              ['Deposited', d.summary.deposited, 'Approved deposits', 'from-[#047857] to-[#10b981]'],
+              ['Balance', d.summary.balance, 'Collected but not yet deposited', 'from-[#b45309] to-[#f59e0b]']].map(([label, amount, note, tone]) => (
+              <div key={label} className={`rounded shadow-sm text-white p-4 md:p-5 bg-gradient-to-br ${tone}`}>
+                <p className="text-xs md:text-sm font-semibold uppercase tracking-wider opacity-90 font-menu">{label}</p>
+                <p className="text-xl md:text-2xl font-bold mt-1 break-words">{inr(amount)}</p>
+                <p className="text-xs opacity-80 mt-1">{note}</p>
+              </div>
+            ))}
+          </div>
           <Card title="Donation based on User - In This Financial Year">{d.by_incharge.length ? <Bars rows={d.by_incharge} /> : <Empty>No data available.</Empty>}</Card>
           <Card title="Donation based on Region - In This Financial Year">{d.by_region.length ? <Bars rows={d.by_region} /> : <Empty>No data available.</Empty>}</Card>
           <Card title="Donation based on Program - In This Financial Year">{d.by_program?.length ? <Bars rows={d.by_program} /> : <Empty>No data available.</Empty>}</Card>
