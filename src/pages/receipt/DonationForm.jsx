@@ -4,6 +4,7 @@ import { Check, Trash2 } from 'lucide-react'
 import { call } from '../../api'
 import { useLookups } from '../../hooks'
 import { Field, inputCls, Select, Spinner, Modal } from '../../components/ui'
+import { amountInWords } from '../../words'
 import { ShareBar } from './Donation'
 import { PageCard, SearchSelect, FileField } from '../../components/ui2'
 
@@ -94,6 +95,7 @@ export default function DonationForm() {
           <Field label="Amount:">
             <input type="number" min="0" step="0.01" className={`${inputCls} disabled:bg-slate-50 dark:disabled:bg-slate-700/40 disabled:cursor-not-allowed`} placeholder="0" aria-label="Amount" value={entry.amount} disabled={!ready}
               onChange={(e) => setEntryField({ amount: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addLine() } }} />
+            {amountInWords(entry.amount) && <p className="text-xs text-brand font-medium mt-1.5">{amountInWords(entry.amount)}</p>}
           </Field>
           <div className="mb-4">
             <button type="button" onClick={addLine} disabled={!canAdd} aria-label="Add this allocation to the list" title="Add to the program list"
@@ -136,7 +138,7 @@ export default function DonationForm() {
                 </tr>
               ))}
             </tbody>
-            {lines.length > 0 && <tfoot><tr className="border-t border-slate-200 dark:border-slate-700 font-semibold"><td className="px-4 py-3" colSpan={2}>Total</td><td className="px-4 text-right">₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td><td /></tr></tfoot>}
+            {lines.length > 0 && <tfoot><tr className="border-t border-slate-200 dark:border-slate-700 font-semibold"><td className="px-4 py-3" colSpan={2}>Total</td><td className="px-4 text-right">₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td><td /></tr><tr><td className="px-4 pb-3 text-xs text-brand font-medium" colSpan={4}>{amountInWords(total)}</td></tr></tfoot>}
           </table>
         </div>
 
